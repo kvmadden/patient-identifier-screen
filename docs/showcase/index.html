@@ -29,7 +29,7 @@
   --sans: 'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
   /* Note type follows the window height so the desk always fits one screen. */
-  --note: clamp(15px, 2.05vh, 21px);
+  --note: clamp(15px, 2.5vh, 25px);
 }
 
 * { box-sizing: border-box; }
@@ -60,7 +60,7 @@ a { color: inherit; }
 .pane-head h2 .cap { margin-right: 12px; vertical-align: 2px; }
 .sheet { flex: 1; display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--edge); border-radius: 2px; background: var(--page); }
 .sheet.source { background: transparent; border-style: dashed; border-color: #b3b4bb; }
-.doc { flex: 1; margin: 0; padding: 32px 48px; white-space: pre-wrap; overflow-wrap: anywhere; font: 400 var(--note)/1.95 var(--sans); }
+.doc { flex: 0 0 auto; margin: auto 0; padding: 32px 48px; white-space: pre-wrap; overflow-wrap: anywhere; font: 400 var(--note)/1.95 var(--sans); }
 .doc .head { font: 500 12px/1 var(--mono); letter-spacing: .1em; }
 .sheet-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 12px 48px; border-top: 1px solid var(--rule); font-size: 13px; color: var(--slate); }
 .sheet-foot b { font-weight: 500; color: var(--ink); }
@@ -81,34 +81,14 @@ mark.removed.lit { box-shadow: inset 0 0 0 1.5px var(--ink), 0 0 0 4px rgba(28, 
 .verdict b { font-weight: 500; background: var(--bar); color: var(--bar-ink); padding: 8px 12px; }
 .verdict span { padding: 8px 12px; }
 
-/* Evidence band: one unit holds the leak and its price. */
-.evidence { background: var(--bar); color: var(--bar-ink); padding: 16px 32px; display: grid; grid-template-columns: 288px minmax(0, 1.2fr) minmax(0, 1fr); gap: 0; align-items: stretch; }
-.evidence .cap { color: var(--bar-soft); }
-.ev-intro { padding: 4px 32px 4px 0; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
-.ev-intro h2 { margin-top: 4px; font: 300 20px/1.25 var(--sans); letter-spacing: -.01em; }
-.ev-intro p { font-size: 12px; line-height: 1.45; color: var(--bar-soft); }
-.unit { padding: 4px 32px; border-left: 1px solid var(--bar-rule); min-width: 0; }
-.unit h3 { margin-bottom: 8px; }
-.row { display: grid; grid-template-columns: 80px minmax(0, 1fr) 132px; align-items: center; gap: 16px; }
-.row + .row { margin-top: 8px; }
-.row .who { font-size: 14px; }
-.track { position: relative; height: 20px; background: repeating-linear-gradient(90deg, var(--bar-rule) 0 1px, transparent 1px 10%); border-bottom: 1px solid var(--bar-rule); }
-.fill { position: absolute; inset: 0 auto 0 0; background: var(--bar-ink); min-width: 3px; }
-.fill.light { background: repeating-linear-gradient(135deg, var(--bar-ink) 0 2px, transparent 2px 6px); box-shadow: inset 0 0 0 1px var(--bar-ink); }
-.figure { display: flex; align-items: baseline; justify-content: flex-end; gap: 8px; white-space: nowrap; }
-.figure b { font: 500 20px/1 var(--mono); }
-.figure span { font: 400 12px/1 var(--mono); color: var(--bar-soft); }
-.price { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 16px; align-items: center; }
-.price b { font: 500 40px/1 var(--mono); }
-.price p { font-size: 14px; line-height: 1.35; }
-.price p span { color: var(--bar-soft); }
-.docs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(44, minmax(0, 1fr)); gap: 2px; margin-top: 8px; }
-.docs i { aspect-ratio: 1; border: 1px solid var(--bar-soft); border-radius: 1px; }
-.docs i.clean, .docs i.leak { background: var(--bar-ink); border-color: var(--bar-ink); }
-.docs i.leak { position: relative; }
-.docs i.leak::after { content: ''; position: absolute; inset: 28%; background: var(--bar); border-radius: 50%; }
-.key { grid-column: 1 / -1; font: 400 11px/1.4 var(--mono); color: var(--bar-soft); }
-.short { display: none; }
+/* Evidence line: the leak and its price in one sentence. */
+.evidence { background: var(--bar); color: var(--bar-ink); padding: 8px 32px; display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 64px; }
+.evidence p { font-size: 17px; line-height: 1.45; color: var(--bar-soft); font-variant-numeric: tabular-nums; }
+.evidence .num { font-family: var(--sans); }
+.evidence .cap { color: var(--bar-soft); margin-right: 12px; }
+.evidence b { font-weight: 500; color: var(--bar-ink); }
+.evidence i { font-style: normal; margin: 0 8px; color: var(--bar-soft); }
+.evidence a { display: inline-flex; align-items: center; min-height: 44px; color: var(--bar-ink); font-size: 15px; white-space: nowrap; }
 
 /* Laptop */
 @media (max-width: 1500px) {
@@ -125,13 +105,10 @@ mark.removed.lit { box-shadow: inset 0 0 0 1.5px var(--ink), 0 0 0 4px rgba(28, 
   .brand .what { display: none; }
   .doc { padding: 24px; }
   .sheet-foot { padding: 12px 24px; }
-  .evidence { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .ev-intro { display: none; }
-  .unit:first-of-type { border-left: 0; padding-left: 0; }
 }
 /* Phone: only the page that may leave, and the numbers that say how far to trust it. */
 @media (max-width: 760px) {
-  :root { --note: 16px; }
+  :root { --note: 17px; }
   .top { padding: 0 16px; min-height: 56px; }
   .brand b { font-size: 16px; }
   .top a { padding: 0 12px; font-size: 13px; }
@@ -145,16 +122,10 @@ mark.removed.lit { box-shadow: inset 0 0 0 1.5px var(--ink), 0 0 0 4px rgba(28, 
   .output mark.removed { padding: .16em .36em .2em; }
   .sheet-foot { padding: 8px 16px; font-size: 12px; }
   .sheet-foot .long { display: none; }
-  .evidence { grid-template-columns: minmax(0, 1fr); padding: 12px 16px 16px; gap: 12px; }
-  .unit { padding: 0; border: 0; }
-  .unit + .unit { padding-top: 12px; border-top: 1px solid var(--bar-rule); }
-  .row { grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; }
-  .figure span { display: none; }
-  .row + .row { margin-top: 4px; }
-  .figure b { font-size: 17px; }
-  .price b { font-size: 32px; }
-  .docs, .key { display: none; }
-  .short { display: inline; }
+  .evidence { padding: 12px 16px; align-items: flex-start; gap: 12px; }
+  .evidence p { font-size: 16px; }
+  .evidence .cap { display: block; margin-bottom: 4px; }
+  .evidence i { margin: 0 4px; }
 }
 @media (prefers-reduced-motion: reduce) { mark { transition: none; } }
 </style>
@@ -184,23 +155,8 @@ mark.removed.lit { box-shadow: inset 0 0 0 1.5px var(--ink), 0 0 0 4px rgba(28, 
   </main>
 
   <section class="evidence" aria-label="Blind held-out test v1">
-    <div class="ev-intro">
-      <div><span class="cap">Blind held-out test v1</span>
-      <h2><span class="num">132</span> synthetic documents, <span class="num">2,577</span> identifiers</h2></div>
-      <p>Presidio has no review step, so all it returned counts as sent. Research prototype, not validated de-identification.</p>
-    </div>
-    <div class="unit" role="group" aria-label="Identifiers left in documents marked clean">
-      <h3 class="cap">Left in documents marked clean<span class="short">, blind test</span></h3>
-      <div class="row"><span class="who">This gate</span><div class="track" aria-hidden="true"><div class="fill" style="width:0.47%"></div></div><div class="figure"><b>0.5%</b><span>12 of 2,577</span></div></div>
-      <div class="row"><span class="who">Presidio</span><div class="track" aria-hidden="true"><div class="fill light" style="width:27.2%"></div></div><div class="figure"><b>27.2%</b><span>701 of 2,577</span></div></div>
-    </div>
-    <div class="unit" role="group" aria-label="The cost of that number">
-      <h3 class="cap">The price of that number</h3>
-      <div class="price"><b>120</b><p>of 132 documents went to a person for review <span>(91%)</span></p>
-        <div class="docs" id="docs" role="img" aria-label="132 documents: 120 sent to review, 12 marked clean, 8 of those 12 still held an identifier"></div>
-        <p class="key">Outline review · Solid clean · Dot still held one (8)</p>
-      </div>
-    </div>
+    <p><span class="cap">Blind test v1</span> <b class="num">12</b> of <span class="num">2,577</span> identifiers left in documents marked clean <span class="num">(0.5%)</span>, against <b class="num">701</b> for Presidio <span class="num">(27.2%)</span> <i aria-hidden="true">·</i> <b class="num">120</b> of <span class="num">132</span> documents went to a person for review</p>
+    <a href="https://github.com/kvmadden/pii-redaction-gate/blob/main/fresh-test/v1/results/scored-2d2011ff449da01b.md">Method</a>
   </section>
 </div>
 
@@ -223,8 +179,6 @@ const $ = id => document.getElementById(id)
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n }
 const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-// The 132 blind documents: 120 review, 4 clean, 8 clean that still held an identifier.
-for (let i = 0; i < 132; i++) $('docs').append(el('i', i < 120 ? '' : i < 124 ? 'clean' : 'leak'))
 
 // Write text into a container, underlining the clinical words the engine kept.
 function plain(box, text, kept) {
