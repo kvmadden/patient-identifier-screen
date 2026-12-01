@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Redaction gate showcase</title>
+<meta name="description" content="One synthetic clinical note through the redaction gate, run live in the browser, beside the blind held-out evaluation numbers.">
+<style>
+/* The showcase. The inspector's redaction desk at one moment: a synthetic note
+   before and after the gate, and the blind result that says how far to trust
+   it. Carbon bars on a white page, IBM Plex throughout. One screen, no scroll.
+   IBM Plex is under the SIL Open Font License 1.1, in ../fonts/OFL.txt. */
+@font-face { font-family: 'IBM Plex Sans'; font-style: normal; font-weight: 100 700; font-display: swap; src: url(../fonts/ibm-plex-sans-latin.woff2) format('woff2'); }
+@font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 400; font-display: swap; src: url(../fonts/ibm-plex-mono-400-latin.woff2) format('woff2'); }
+@font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 500; font-display: swap; src: url(../fonts/ibm-plex-mono-500-latin.woff2) format('woff2'); }
+
+:root {
+  --desk: #ebebed;
+  --page: #ffffff;
+  --ink: #1c1d21;
+  --slate: #57595f;
+  --rule: #d0d0d5;
+  --edge: #c6c6cc;
+  --bar: #1c1d21;
+  --bar-ink: #ffffff;
+  --bar-soft: #a9aab1;
+  --bar-rule: #3a3b42;
+  --sans: 'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  /* Note type follows the window height so the desk always fits one screen. */
+  --note: clamp(15px, 2.05vh, 21px);
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--desk); color: var(--ink); font: 400 16px/1.5 var(--sans); -webkit-font-smoothing: antialiased; font-kerning: normal; }
+p, h1, h2, h3 { margin: 0; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.cap { font: 500 12px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--slate); }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+.frame { height: 100vh; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+
+/* Top bar */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 32px; min-height: 64px; border-bottom: 1px solid var(--rule); }
+.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.brand .mark { background: var(--bar); color: var(--bar-ink); font: 500 13px/1 var(--mono); padding: 8px; border-radius: 1px; }
+.brand b { font: 500 17px/1 var(--sans); white-space: nowrap; }
+.brand .what { padding-left: 16px; border-left: 1px solid var(--rule); font-size: 15px; color: var(--slate); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--edge); border-radius: 2px; background: var(--page); text-decoration: none; font: 500 14px/1 var(--sans); white-space: nowrap; }
+.top a:hover { border-color: var(--ink); }
+
+/* The desk: before and after */
+.desk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; padding: 24px 32px; min-height: 0; }
+.pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.pane-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding-bottom: 12px; }
+.pane-head h2 { font: 500 20px/1.2 var(--sans); letter-spacing: -.01em; white-space: nowrap; }
+.pane-head h2 .cap { margin-right: 12px; vertical-align: 2px; }
+.sheet { flex: 1; display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--edge); border-radius: 2px; background: var(--page); }
+.sheet.source { background: transparent; border-style: dashed; border-color: #b3b4bb; }
+.doc { flex: 1; margin: 0; padding: 32px 48px; white-space: pre-wrap; overflow-wrap: anywhere; font: 400 var(--note)/1.95 var(--sans); }
+.doc .head { font: 500 12px/1 var(--mono); letter-spacing: .1em; }
+.sheet-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 12px 48px; border-top: 1px solid var(--rule); font-size: 13px; color: var(--slate); }
+.sheet-foot b { font-weight: 500; color: var(--ink); }
+
+mark { background: none; color: inherit; box-decoration-break: clone; -webkit-box-decoration-break: clone; transition: background-color .12s, color .12s, box-shadow .12s; }
+mark.kept { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: .26em; }
+.source mark.removed { box-shadow: inset 0 0 0 1.5px var(--ink); padding: .08em .24em; border-radius: 1px; }
+.doc small { font: 500 11px/1 var(--mono); letter-spacing: .04em; color: var(--slate); margin-left: .32em; vertical-align: .55em; }
+.output mark.removed { background: var(--bar); color: var(--bar-ink); font: 500 .8em/1 var(--mono); padding: .22em .44em .26em; border-radius: 1px; }
+.output mark.review { outline: 1.5px dashed var(--ink); outline-offset: 2px; padding: 0 .16em; margin: 0 .12em; border-radius: 1px; }
+.output small { color: var(--ink); }
+/* Hovering a span lights its pair on the other page. */
+mark.removed.lit { box-shadow: inset 0 0 0 1.5px var(--ink), 0 0 0 4px rgba(28, 29, 33, .18); }
+.source mark.removed.lit { background: var(--ink); color: var(--bar-ink); }
+
+/* The verdict sits on the page it judges. */
+.verdict { display: inline-flex; align-items: center; border: 1px solid var(--ink); border-radius: 2px; font: 500 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.verdict b { font-weight: 500; background: var(--bar); color: var(--bar-ink); padding: 8px 12px; }
+.verdict span { padding: 8px 12px; }
+
+/* Evidence band: one unit holds the leak and its price. */
+.evidence { background: var(--bar); color: var(--bar-ink); padding: 16px 32px; display: grid; grid-template-columns: 288px minmax(0, 1.2fr) minmax(0, 1fr); gap: 0; align-items: stretch; }
+.evidence .cap { color: var(--bar-soft); }
+.ev-intro { padding: 4px 32px 4px 0; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
+.ev-intro h2 { margin-top: 4px; font: 300 20px/1.25 var(--sans); letter-spacing: -.01em; }
+.ev-intro p { font-size: 12px; line-height: 1.45; color: var(--bar-soft); }
+.unit { padding: 4px 32px; border-left: 1px solid var(--bar-rule); min-width: 0; }
+.unit h3 { margin-bottom: 8px; }
+.row { display: grid; grid-template-columns: 80px minmax(0, 1fr) 132px; align-items: center; gap: 16px; }
+.row + .row { margin-top: 8px; }
+.row .who { font-size: 14px; }
+.track { position: relative; height: 20px; background: repeating-linear-gradient(90deg, var(--bar-rule) 0 1px, transparent 1px 10%); border-bottom: 1px solid var(--bar-rule); }
+.fill { position: absolute; inset: 0 auto 0 0; background: var(--bar-ink); min-width: 3px; }
+.fill.light { background: repeating-linear-gradient(135deg, var(--bar-ink) 0 2px, transparent 2px 6px); box-shadow: inset 0 0 0 1px var(--bar-ink); }
+.figure { display: flex; align-items: baseline; justify-content: flex-end; gap: 8px; white-space: nowrap; }
+.figure b { font: 500 20px/1 var(--mono); }
+.figure span { font: 400 12px/1 var(--mono); color: var(--bar-soft); }
+.price { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 16px; align-items: center; }
+.price b { font: 500 40px/1 var(--mono); }
+.price p { font-size: 14px; line-height: 1.35; }
+.price p span { color: var(--bar-soft); }
+.docs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(44, minmax(0, 1fr)); gap: 2px; margin-top: 8px; }
+.docs i { aspect-ratio: 1; border: 1px solid var(--bar-soft); border-radius: 1px; }
+.docs i.clean, .docs i.leak { background: var(--bar-ink); border-color: var(--bar-ink); }
+.docs i.leak { position: relative; }
+.docs i.leak::after { content: ''; position: absolute; inset: 28%; background: var(--bar); border-radius: 50%; }
+.key { grid-column: 1 / -1; font: 400 11px/1.4 var(--mono); color: var(--bar-soft); }
+.short { display: none; }
+
+/* Laptop */
+@media (max-width: 1500px) {
+  .doc { padding: 24px 32px; }
+  .sheet-foot { padding: 12px 32px; }
+  .desk { gap: 24px; }
+}
+@media (max-height: 940px) and (min-width: 761px) {
+  .doc { line-height: 1.85; }
+  .desk { padding: 16px 32px; }
+}
+/* Tablet */
+@media (max-width: 1100px) {
+  .brand .what { display: none; }
+  .doc { padding: 24px; }
+  .sheet-foot { padding: 12px 24px; }
+  .evidence { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ev-intro { display: none; }
+  .unit:first-of-type { border-left: 0; padding-left: 0; }
+}
+/* Phone: only the page that may leave, and the numbers that say how far to trust it. */
+@media (max-width: 760px) {
+  :root { --note: 16px; }
+  .top { padding: 0 16px; min-height: 56px; }
+  .brand b { font-size: 16px; }
+  .top a { padding: 0 12px; font-size: 13px; }
+  .desk { grid-template-columns: minmax(0, 1fr); padding: 12px 16px; }
+  .pane.before { display: none; }
+  .pane-head { padding-bottom: 8px; }
+  .pane-head h2 { font-size: 17px; }
+  .pane-head h2 .cap { display: none; }
+  .verdict span { display: none; }
+  .doc { padding: 16px; line-height: 1.75; }
+  .output mark.removed { padding: .16em .36em .2em; }
+  .sheet-foot { padding: 8px 16px; font-size: 12px; }
+  .sheet-foot .long { display: none; }
+  .evidence { grid-template-columns: minmax(0, 1fr); padding: 12px 16px 16px; gap: 12px; }
+  .unit { padding: 0; border: 0; }
+  .unit + .unit { padding-top: 12px; border-top: 1px solid var(--bar-rule); }
+  .row { grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; }
+  .figure span { display: none; }
+  .row + .row { margin-top: 4px; }
+  .figure b { font-size: 17px; }
+  .price b { font-size: 32px; }
+  .docs, .key { display: none; }
+  .short { display: inline; }
+}
+@media (prefers-reduced-motion: reduce) { mark { transition: none; } }
+</style>
+</head>
+<body>
+<div class="frame">
+  <header class="top">
+    <div class="brand"><span class="mark">pii</span><b>redaction gate</b><span class="what">One synthetic note through the gate, run live in this page</span></div>
+    <a href="https://github.com/kvmadden/pii-redaction-gate/blob/main/fresh-test/v1/results/scored-2d2011ff449da01b.md">Blind report</a>
+  </header>
+
+  <main class="desk" id="desk" aria-label="Before and after the gate">
+    <section class="pane before" aria-labelledby="before-title">
+      <div class="pane-head"><h2 id="before-title"><span class="cap">01</span>What arrived</h2><span class="cap">Synthetic note</span></div>
+      <div class="sheet source">
+        <div class="doc" id="before">Loading the local engine.</div>
+        <div class="sheet-foot"><span>Boxed: removed by the gate</span><span>Underlined: clinical word kept</span></div>
+      </div>
+    </section>
+    <section class="pane" aria-labelledby="after-title">
+      <div class="pane-head"><h2 id="after-title"><span class="cap">02</span>What may leave</h2><span class="verdict" id="verdict"><b id="verdict-status">Inspecting</b><span id="verdict-guard">Send guard waiting</span></span></div>
+      <div class="sheet output">
+        <div class="doc" id="after"></div>
+        <div class="sheet-foot" id="after-foot"><span>Waiting for the engine</span></div>
+      </div>
+    </section>
+  </main>
+
+  <section class="evidence" aria-label="Blind held-out test v1">
+    <div class="ev-intro">
+      <div><span class="cap">Blind held-out test v1</span>
+      <h2><span class="num">132</span> synthetic documents, <span class="num">2,577</span> identifiers</h2></div>
+      <p>Presidio has no review step, so all it returned counts as sent. Research prototype, not validated de-identification.</p>
+    </div>
+    <div class="unit" role="group" aria-label="Identifiers left in documents marked clean">
+      <h3 class="cap">Left in documents marked clean<span class="short">, blind test</span></h3>
+      <div class="row"><span class="who">This gate</span><div class="track" aria-hidden="true"><div class="fill" style="width:0.47%"></div></div><div class="figure"><b>0.5%</b><span>12 of 2,577</span></div></div>
+      <div class="row"><span class="who">Presidio</span><div class="track" aria-hidden="true"><div class="fill light" style="width:27.2%"></div></div><div class="figure"><b>27.2%</b><span>701 of 2,577</span></div></div>
+    </div>
+    <div class="unit" role="group" aria-label="The cost of that number">
+      <h3 class="cap">The price of that number</h3>
+      <div class="price"><b>120</b><p>of 132 documents went to a person for review <span>(91%)</span></p>
+        <div class="docs" id="docs" role="img" aria-label="132 documents: 120 sent to review, 12 marked clean, 8 of those 12 still held an identifier"></div>
+        <p class="key">Outline review · Solid clean · Dot still held one (8)</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script type="module">
+import { inspectNote } from '../inspector.js'
+import { assertSendable } from '../runtime/send-guard.js'
+
+// A fictional cardiology note. Every name, date and number is invented.
+const NOTE = `CARDIOLOGY FOLLOW-UP
+Patient Marisol T. Okafor-Lindqvist, DOB 07/19/1958, MRN 40027715.
+Seen 11/04/2025 by Dr. Teodor Brannigan at Halvorsen Heart Clinic.
+Daughter Priya Okafor called from 617-555-0188 about the visit.
+
+Atrial fibrillation with cardiomyopathy, rate controlled.
+Switched warfarin to apixaban 5 mg BID. Continue metoprolol 50 mg daily and atorvastatin 40 mg nightly.
+LDL 92, BP 128/76, EF 45%.
+Cardiac rehab at Valley Hospital. Return in 3 months.`
+
+const $ = id => document.getElementById(id)
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n }
+const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+// The 132 blind documents: 120 review, 4 clean, 8 clean that still held an identifier.
+for (let i = 0; i < 132; i++) $('docs').append(el('i', i < 120 ? '' : i < 124 ? 'clean' : 'leak'))
+
+// Write text into a container, underlining the clinical words the engine kept.
+function plain(box, text, kept) {
+  if (!kept.length) { box.append(text); return }
+  const re = new RegExp(`\\b(?:${kept.map(escape).join('|')})\\b`, 'g')
+  let at = 0
+  for (const m of text.matchAll(re)) {
+    box.append(text.slice(at, m.index), el('mark', 'kept', m[0]))
+    at = m.index + m[0].length
+  }
+  box.append(text.slice(at))
+}
+
+// Write text with marked ranges ({ start, end, nodes }), after a mono heading line.
+function paint(box, text, ranges, kept) {
+  box.replaceChildren()
+  const first = Math.max(0, text.indexOf('\n'))
+  box.append(el('span', 'head', text.slice(0, first)))
+  let at = first
+  for (const r of ranges.sort((a, b) => a.start - b.start)) {
+    plain(box, text.slice(at, r.start), kept)
+    box.append(...r.nodes)
+    at = r.end
+  }
+  plain(box, text.slice(at), kept)
+}
+
+function render() {
+  const r = inspectNote(NOTE, 'identifiers')
+  $('verdict-status').textContent = r.status === 'review' ? 'Needs review' : r.status === 'clean' ? 'Clean' : 'Blocked'
+  try {
+    assertSendable(r.result)
+    $('verdict-guard').textContent = 'Send guard passes'
+  } catch {
+    $('verdict-guard').textContent = 'Send refused'
+  }
+  if (r.blocked) {
+    $('before').textContent = NOTE
+    $('after').textContent = r.text
+    $('after-foot').textContent = 'A stage failed, so nothing is available to send.'
+    document.body.dataset.status = r.status
+    return
+  }
+  const spans = r.spans || []
+  paint($('before'), NOTE, spans.map((s, i) => {
+    const m = el('mark', 'removed', NOTE.slice(s.start, s.end)); m.dataset.i = i
+    return { start: s.start, end: s.end, nodes: [m, el('small', '', s.token)] }
+  }), r.kept)
+
+  const out = []
+  let i = 0
+  for (const m of r.text.matchAll(/\[[a-z-]+\]/g)) {
+    const bar = el('mark', 'removed', m[0]); if (spans.length) bar.dataset.i = i++
+    out.push({ start: m.index, end: m.index + m[0].length, nodes: [bar] })
+  }
+  for (const v of r.review) out.push({ start: v.start, end: v.end, nodes: [el('mark', 'review', r.text.slice(v.start, v.end)), el('small', '', 'review')] })
+  paint($('after'), r.text, out, r.kept)
+
+  const removed = Object.values(r.counts).reduce((a, b) => a + b, 0)
+  const foot = $('after-foot')
+  foot.replaceChildren()
+  const tally = el('span')
+  tally.append(el('b', 'num', String(removed)), ` identifier${removed === 1 ? '' : 's'} removed, `, el('b', 'num', String(r.kept.length)), ` clinical word${r.kept.length === 1 ? '' : 's'} kept`)
+  foot.append(tally)
+  if (r.review.length) {
+    const v = r.review[0]
+    const held = el('span')
+    held.append('Held for a person: ', el('b', '', `“${r.text.slice(v.start, v.end)}”`), el('span', 'long', `, ${v.reason.replace(/\s*\(.*\)$/, '')}`))
+    foot.append(held)
+  } else {
+    foot.append(el('span', '', 'Nothing left to decide. Not proof that no identifier remains.'))
+  }
+  document.body.dataset.status = r.status
+}
+
+// Pair each removed span with its bar on the other page.
+const link = on => e => {
+  const m = e.target.closest('mark.removed[data-i]')
+  if (m) document.querySelectorAll(`mark.removed[data-i="${m.dataset.i}"]`).forEach(x => x.classList.toggle('lit', on))
+}
+$('desk').addEventListener('mouseover', link(true))
+$('desk').addEventListener('mouseout', link(false))
+
+try { render() } catch {
+  $('before').textContent = NOTE
+  $('after').textContent = '[redaction-blocked]'
+  $('verdict-status').textContent = 'Blocked'
+  $('verdict-guard').textContent = 'Engine could not run'
+  document.body.dataset.status = 'blocked'
+}
+</script>
+<noscript><p style="padding:16px 32px">This page runs the redaction engine in your browser. Turn on JavaScript to see the live result.</p></noscript>
+</body>
+</html>
