@@ -245,6 +245,6 @@ Rebuilding the lexicon needs the six source files listed in the manifest. The sc
 
 Built in June 2026 as a privacy gate for a private knowledge system and published in October as a standalone snapshot. The [first release README](docs/published-readme.md) and the [verification records](docs/evidence/) are kept as records, with corrections at the top where their claims no longer hold. This version replaces the hand-picked clinical word list with public vocabularies, adds the review status, the scan report, the sealed send guard and the command line, and relabels both synthetic sets as development data.
 
-MIT. Copyright 2026 Kevin Madden. All fixtures are fictional or synthetic.
+Copyright Kevin Madden. All rights reserved. Shared for viewing as portfolio work. No license is granted to use, copy or modify. All fixtures are fictional or synthetic.
 
 </details>

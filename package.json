@@ -3,7 +3,7 @@
   "version": "2.0.0",
   "description": "A fail-closed PII redaction gate for clinical free text bound for a model prompt or a datastore: validated pattern rules, an evidence-based name classifier built on public vocabularies, a residual scan that sends undecided spans to review, and a send guard that accepts only sealed results. Rule-based. Not certified de-identification.",
   "type": "module",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "engines": {
     "node": ">=22"
   },
