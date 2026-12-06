@@ -7,14 +7,14 @@ It replaces detected identifiers, preserves clinical wording where its rules all
 ## What the status means
 
 - **Clean:** The selected checks found nothing else to review. This is not a safety clearance: in the locked synthetic test, 8 of 12 documents marked clean still contained an identifier.
-- **Review:** The default send guard refuses sending. The library permits an explicit override (`acceptReview: true`), and the browser allows a simulated send after **Mark as reviewed** for that revision. Neither acknowledgment proves the whole document was examined. Review **every part of the document**; highlighted spans are clues, not a complete checklist. In that test, 234 of 528 identifiers left in review documents had no review span attached.
+- **Review:** The default send guard refuses sending. The library permits an explicit override (`acceptReview: true`), and the browser allows a simulated send after **Mark as reviewed** for that revision. Neither acknowledgment proves the whole document was examined. Review **every part of the document**, because highlighted spans are clues rather than a complete checklist. In that test, 234 of 528 identifiers left in review documents had no review span attached.
 - **Blocked:** An input or check could not be processed safely. Sending is refused.
 
 The browser's **Try simulated send** checks these rules locally. It does not transmit the text or establish that it is de-identified. See [safe reporting and data handling](SECURITY.md).
 
 ## Try it
 
-Open the [public redaction exhibit](https://kvmadden.com/projects/pii-redaction-gate/#try) for a fictional example of the first release. To try the current engine locally, clone this repository and run:
+Open the [public redaction exhibit](https://kvmadden.com/redaction#try) for a fictional example of the first release. To try the current engine locally, clone this repository and run:
 
 ```sh
 # Node 22 or later. No dependencies or API key required.
@@ -25,13 +25,13 @@ Open the local address printed in the terminal. The local demo processes text in
 
 ![The redaction inspector with a synthetic visit note: identifiers replaced by typed tokens, clinical words kept, and the scan report under the output](docs/media/demo-1440.png)
 
-*Current-engine screenshot with a fictional example. The [public exhibit](https://kvmadden.com/projects/pii-redaction-gate/#try) is a separate first-release snapshot; it should not be used to verify later safeguards.*
+*Current-engine screenshot with a fictional example. The [public exhibit](https://kvmadden.com/redaction#try) is a separate first-release snapshot and should not be used to verify later safeguards.*
 
 ## How it was tested
 
 Automated tests cover identifier removal, clinical wording, malformed inputs, review decisions and the send guard. Browser tests exercise review and simulated sending. A frozen synthetic evaluation compares removal, missed identifiers and review workload with a baseline. Its scores describe the archived revision, not later safeguards. Neither the tests nor the evaluation establish safety on real patient data.
 
-For independent phone-sized touch and desktop verification of denied review-log deletion, follow the [fictional-data replay checklist](docs/review-log-failure-replay.md). It documents what to observe when browser storage fails; it is not a patient-data safety approval.
+For independent phone-sized touch and desktop verification of denied review-log deletion, follow the [fictional-data replay checklist](docs/review-log-failure-replay.md). It documents what to observe when browser storage fails and is not a patient-data safety approval.
 
 ```sh
 npm test
@@ -53,7 +53,7 @@ A rule-based gate for clinical free text on its way to a model prompt or a recor
 
 ## Where the evidence stands
 
-**Later safeguard, not a new blind score (13 November 2026).** The residual scan now sends unresolved groups of two to four digits totaling at least eight digits, separated by spaces (including nonbreaking, narrow nonbreaking, figure and thin spaces), dashes or line breaks, to `review`. Common dates, year ranges and quantities with clinical units are excluded. Other fragmented identifiers can still be missed. The default send guard refuses review results. This change came **after** the locked 3 November evaluation, so the figures below remain historical; the new rule has not been measured on a new blind set. An automated pass does not establish that text is de-identified.
+**Later safeguard, not a new blind score (13 November 2026).** The residual scan now sends unresolved groups of two to four digits totaling at least eight digits, separated by spaces (including nonbreaking, narrow nonbreaking, figure and thin spaces), dashes or line breaks, to `review`. Common dates, year ranges and quantities with clinical units are excluded. Other fragmented identifiers can still be missed. The default send guard refuses review results. This change came **after** the locked 3 November evaluation, so the figures below remain historical and the new rule has not been measured on a new blind set. An automated pass does not establish that text is de-identified.
 
 **Held-out result, 3 November 2026.** On a blind set of 132 synthetic clinical documents written and labeled by other model families, the gate marked 12 documents clean, and 8 of those 12 still held an identifier: 12 of the 2,577 identifier mentions (0.5%) were left in them. It sent the other 120 documents (91%) to a person for review, including 26 of the 28 documents with no identifier at all, and 29 of those 120 reviews had nothing left to find. The low silent-leak count assumes the default review block is honored. The 528 mentions left in those 120 documents are reported separately because the documents were routed to review, not because a person was shown to have found or removed those identifiers. The evaluation did not establish the effectiveness of human review or of an override. Microsoft Presidio, run offline on the same documents with its default English recognizers, has no review step, so all 701 mentions (27.2%) it left in the text it returned count as sent. The two counts measure different things. On removal alone, the gate fully removed 2,037 of 2,577 mentions (79.0%) and Presidio 1,876 (72.8%).
 
@@ -222,7 +222,7 @@ Presidio is installed outside this repository, in a virtual environment written 
 - Known gaps, listed in every clean or review result as `scan.knownGaps`: a lowercase name that is also an ordinary word ("grace", "will") unless a title, relation word, greeting or person verb marks it, a lowercase name on no list or with a rare surname unless a person verb follows it, a short all-capitals name of five letters or fewer on no name list (read as an acronym), a facility named with a clinical word, a name made of two English words joined together, ages under 90 (kept on purpose), unlabeled numbers under 7 digits and codes under 6 characters, identifiers spelled out in words or fragmented across lines in forms the grouped-number rule does not recognize, and descriptions that identify a person without naming them.
 - The English list is from 1934, so modern words such as "fax" and "email" are unknown words. At a sentence start they go to review.
 - Review volume is the cost. On the blind set 120 of 132 documents (91%) went to review, including 26 of the 28 with no identifier, and 29 of the 120 had nothing left to find. On development data, 18 of 182 snippets and 5 of 9 real documents needed review. Causes seen on the blind set: clinical words the vocabulary lacks ("Normocephalic", "NT-proBNP", "HFrEF"), a drug that is also a first name even before a dose ("Allegra 180 mg"), credentials the lists lack ("PharmD", "RPh"), service names ("referral to Pain Clinic", "Wound Care"), and the words that open turns in call transcripts ("Okay", "Uh"). Causes seen in development: facility names made of ordinary words, words missing from the 1934 list at a sentence start, a capitalized ordinary-word surname mid-sentence ("The White count"), an eponym with no head noun ("History of Parkinson."), a common surname in lowercase ("foley in place"), and a longer lab name before a bare number ("Ferritin 12"). It has not been measured on real clinical workloads, and neither has reviewer time.
-- A review requires a whole-document read; the acknowledgment itself does not verify that this happened. On the blind set, 234 of the 528 identifier mentions left in review documents had no review span on them, and some documents were in review only because of an unrelated word.
+- A review requires a whole-document read, and the acknowledgment itself does not verify that this happened. On the blind set, 234 of the 528 identifier mentions left in review documents had no review span on them, and some documents were in review only because of an unrelated word.
 - Microsoft Presidio has been run only on the blind set, not on the development sets.
 - Structure is lost: tokens replace values, with no consistent surrogates and no date shifting.
 - The quarantine sidecar holds originals in plain text.
