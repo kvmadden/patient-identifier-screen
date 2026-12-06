@@ -133,3 +133,21 @@ export function assertSendable<T>(result: T, opts?: { acceptReview?: boolean }):
 
 export function writeQuarantineSidecar(args: { source?: string; ref?: string; profile?: string; hits?: Hit[]; changes?: unknown[]; dir?: string; now?: Date }): { path: string | null; error: string | null };
 export function defaultQuarantineDir(env?: Record<string, string | undefined>): string;
+
+export const NPI_ISO_PREFIX: "80840";
+export const NPI_LUHN_PREFIX_CONSTANT: 24;
+export const DEA_REGISTRANT_CLASSES: readonly ["A", "B", "F", "G", "M", "P", "R"];
+export const MBI_EXCLUDED_LETTERS: readonly ["S", "L", "O", "I", "B", "Z"];
+export const SAFE_HARBOR_RESTRICTED_ZIP3: readonly string[];
+
+export function computeNpiCheckDigit(nineDigits: string): number | null;
+export function isValidNpi(value: unknown, opts?: { allowIsoPrefix?: boolean; allowReservedFirstDigit?: boolean }): boolean;
+export function computeDeaCheckDigit(sixDigits: string): number | null;
+export function isValidDea(value: unknown, opts?: { allowLowercase?: boolean }): boolean;
+export function normalizeMbi(value: unknown, opts?: { allowLowercase?: boolean }): string | null;
+export function isValidMbi(value: unknown, opts?: { allowLowercase?: boolean }): boolean;
+export function normalizeSafeHarborAge(age: unknown): string | null;
+export function isRestrictedSafeHarborZip(zip: unknown): boolean;
+export function normalizeSafeHarborZip(zip: unknown): string | null;
+export function normalizeSafeHarborQuasiIdentifiers(record?: { age?: unknown; zip?: unknown }): Readonly<{ age: string | null; zip: string | null; ageAggregated: boolean; zipZeroed: boolean }>;
+export function checksumPatternRules(): ReadonlyArray<{ readonly type: string; readonly re: RegExp; readonly validate: (m: string) => boolean }>;

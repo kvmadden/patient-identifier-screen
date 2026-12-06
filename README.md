@@ -130,6 +130,15 @@ The text runs through up to three tiers, then a residual scan reads the output a
 
 The name tier's vocabulary is not hand-picked. It is built by [scripts/build-lexicon.mjs](scripts/build-lexicon.mjs) from public-domain sources, each pinned by SHA-256 in [data/lexicon/manifest.json](data/lexicon/manifest.json): US Census 2010 surnames and 1990 first names, Drugs@FDA product names and ingredients, CMS ICD-10-CM 2025 descriptions, and Webster's Second International word list. A test checks that the words the old list took from the template set (Jardiance, Rheumatoid, Arthritis, Portal, Telephone) and the template names do not appear in the name-tier source, and that the public lists still classify those words.
 
+## Healthcare checksums and Safe Harbor normalizers
+
+`src/checksums.js` (re-exported from `src/index.js`) provides pure validators and quasi-identifier normalizers that callers can invoke directly or compose via `extraPatternRules` without altering the default benchmarked engine:
+
+- **CMS NPI Luhn validator (`isValidNpi`, `computeNpiCheckDigit`).** Evaluates the ISO/IEC 7812 check digit with the mandatory `80840` healthcare issuer prefix (`+24` Luhn constant) so valid 10-digit NPIs (`1` or `2` prefix) and 15-digit `80840` card strings are separated from ordinary clinical quantities, lot numbers, and standard Luhn-0 sequences.
+- **DEA registration validator (`isValidDea`, `computeDeaCheckDigit`).** Checks registrant class prefixes (`A`, `B`, `F`, `G`, `M`, `P`, `R`), second-position surname initial or `9`, and the 9th-character weighted check digit `((d1 + d3 + d5) + 2 * (d2 + d4 + d6)) mod 10 = d7`.
+- **CMS Medicare Beneficiary Identifier grammar (`isValidMbi`, `normalizeMbi`).** Enforces the 11-character positional format (`[1-9][AC-HJKMNP-RT-Y][AC-HJKMNP-RT-Y0-9][0-9]...`) while excluding `S`, `L`, `O`, `I`, `B`, and `Z`.
+- **HIPAA Safe Harbor normalizers (`normalizeSafeHarborAge`, `normalizeSafeHarborZip`, `normalizeSafeHarborQuasiIdentifiers`).** Implements `45 CFR 164.514(b)(2)` quasi-identifier rules by aggregating ages above `89` to `90+` and zeroing the 17 restricted US Census `<20,000`-population 3-digit ZIP prefixes (`036`, `059`, `063`, `102`, `203`, `556`, `692`, `790`, `821`, `823`, `830`, `831`, `878`, `879`, `884`, `890`, `893`) to `000`.
+
 ## Profiles and sources
 
 | Profile | Tiers | Used for |

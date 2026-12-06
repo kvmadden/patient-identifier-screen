@@ -39,6 +39,24 @@ export { applyTopics, DEFAULT_TOPIC_CATEGORIES } from "./topics.js";
 export { scanResidual, RESIDUAL_CHECKS } from "./scan.js";
 export { assertSendable } from "./send-guard.js";
 export { writeQuarantineSidecar, defaultQuarantineDir, QUARANTINE_VERSION } from "./quarantine.js";
+export {
+  NPI_ISO_PREFIX,
+  NPI_LUHN_PREFIX_CONSTANT,
+  DEA_REGISTRANT_CLASSES,
+  MBI_EXCLUDED_LETTERS,
+  SAFE_HARBOR_RESTRICTED_ZIP3,
+  computeNpiCheckDigit,
+  isValidNpi,
+  computeDeaCheckDigit,
+  isValidDea,
+  normalizeMbi,
+  isValidMbi,
+  normalizeSafeHarborAge,
+  isRestrictedSafeHarborZip,
+  normalizeSafeHarborZip,
+  normalizeSafeHarborQuasiIdentifiers,
+  checksumPatternRules,
+} from "./checksums.js";
 
 import { RedactionConfigError as ConfigError } from "./profiles.js";
 import { MIN_KNOWN_NAME } from "./names.js";
