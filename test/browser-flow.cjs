@@ -23,7 +23,7 @@ async function startLocalServer() {
     }
     child.stdout.on('data', chunk => {
       output += chunk.toString()
-      const match = output.match(/Redaction inspector: (http:\/\/127\.0\.0\.1:\d+)/)
+      const match = output.match(/Patient Identifier Screen: (http:\/\/127\.0\.0\.1:\d+)/)
       if (match) finish(null, match[1])
     })
     child.once('error', err => finish(err))
