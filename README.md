@@ -1,6 +1,6 @@
-# Clinical text redaction gate
+# Patient Identifier Screen
 
-A library and command-line tool for developers who need to screen clinical-style text for identifiers before sending it to a model or data store.
+A clinical text redaction gate: a library and command-line tool for developers who need to screen clinical-style text for identifiers before sending it to a model or data store.
 
 It replaces detected identifiers, preserves clinical wording where its rules allow, and returns a result that can pass, needs human review, or is blocked. A clean result can still contain an identifier. **This is a research prototype, not validated de-identification. Use fictional text only.**
 
