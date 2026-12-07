@@ -139,6 +139,51 @@ The name tier's vocabulary is not hand-picked. It is built by [scripts/build-lex
 - **CMS Medicare Beneficiary Identifier grammar (`isValidMbi`, `normalizeMbi`).** Enforces the 11-character positional format (`[1-9][AC-HJKMNP-RT-Y][AC-HJKMNP-RT-Y0-9][0-9]...`) while excluding `S`, `L`, `O`, `I`, `B`, and `Z`.
 - **HIPAA Safe Harbor normalizers (`normalizeSafeHarborAge`, `normalizeSafeHarborZip`, `normalizeSafeHarborQuasiIdentifiers`).** Implements `45 CFR 164.514(b)(2)` quasi-identifier rules by aggregating ages above `89` to `90+` and zeroing the 17 restricted US Census `<20,000`-population 3-digit ZIP prefixes (`036`, `059`, `063`, `102`, `203`, `556`, `692`, `790`, `821`, `823`, `830`, `831`, `878`, `879`, `884`, `890`, `893`) to `000`.
 
+## Structure-preserving HL7 FHIR R4 and JSON redaction
+
+`src/fhirRedactor.js` (exported from `src/index.js` and `./fhir`) scrubs HL7 FHIR R4 resources (`Bundle`, `Patient`, `Practitioner`, `Coverage`, `Claim`, `Observation`, `MedicationRequest`, `DocumentReference`, `Device`, and nested `contained` or `extension` nodes) and arbitrary JSON payloads without breaking clinical codes or numeric measurements:
+
+- **Scrubs all 18 HIPAA Safe Harbor structural fields.** Replaces `HumanName` (`use: "anonymous"`), `ContactPoint` (`telecom`), `Address` (preserving 2-letter `state` and Safe Harbor 3-digit `postalCode` with restricted prefixes zeroed to `000`), `birthDate` (masked via FHIR `_birthDate` `data-absent-reason`), `deceasedDateTime` (reduced to `deceasedBoolean: true`), `identifier` and `masterIdentifier` (`MRN`, `SSN`, `CMS MBI`, `NPI`, `DEA`), `photo` and binary `Attachment` payloads, and free-text `Narrative` (`text.div`) and `Annotation.text` (`note[].text`).
+- **Preserves clinical interoperability and within-bundle references.** Keeps canonical coding systems (`http://loinc.org`, `http://snomed.info/sct`, `http://www.nlm.nih.gov/research/umls/rxnorm`, `http://hl7.org/fhir/sid/icd-10-cm`, `http://unitsofmeasure.org`), numeric `valueQuantity` lab values, `doseQuantity` medication dosages, and consistent pseudonymized relative references (`Patient/redacted-1`) across a `Bundle`.
+- **Capability-sealed and fail-closed.** Every result is sealed and deep-frozen for `assertSendable(result)`. Malformed or unhandled `Identifier` nodes, invalid calendar dates, cycles, and non-JSON instances return a `blocked` result with `resource: null`.
+
+```js
+import { redactFhirResource, redactStructuredJson, assertSendable } from './src/index.js'
+
+const sealed = redactFhirResource(syntheticBundle, { referenceDate: '2026-10-14' })
+assertSendable(sealed)
+console.log(sealed.resource)
+
+const jsonResult = redactStructuredJson({ mrn: 4471023, age: 94, zipCode: '03601', glucoseMgDl: 98 })
+assertSendable(jsonResult)
+```
+
+## GitHub Code Scanning SARIF 2.1.0 CLI
+
+`bin/pii-gate.mjs` (wired as `pii-gate` and `pii-redaction-gate`) scans `.json`, `.ndjson`, `.txt`, `.md`, and `.csv` test fixtures for unredacted identifiers and outputs valid OASIS SARIF 2.1.0 JSON with 1-based line and column `physicalLocation` coordinates. Matched identifier values are never echoed in SARIF messages, locations, or fingerprints.
+
+```bash
+# Scan fixture directories and emit SARIF 2.1.0 JSON (exits 1 when findings exist, 0 when clean)
+node bin/pii-gate.mjs scan test/fixtures --format sarif
+
+# Emit SARIF to a file with exit 0 so CI upload steps can publish findings to GitHub Code Scanning
+npx pii-redaction-gate scan test/fixtures --format sarif --out pii-gate.sarif --exit-zero
+
+# Redact a synthetic FHIR R4 Bundle or JSON document from the command line
+node bin/pii-gate.mjs redact-fhir bundle.json
+```
+
+Drop into `.github/workflows/pii-code-scanning.yml` with `github/codeql-action/upload-sarif`:
+
+```yaml
+- name: Scan repository fixtures for synthetic or accidental PHI patterns
+  run: npx pii-redaction-gate scan test/fixtures --format sarif --out pii-gate.sarif --exit-zero
+- name: Upload SARIF report to GitHub Code Scanning
+  uses: github/codeql-action/upload-sarif@v3
+  with:
+    sarif_file: pii-gate.sarif
+```
+
 ## Profiles and sources
 
 | Profile | Tiers | Used for |

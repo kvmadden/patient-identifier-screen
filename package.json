@@ -8,7 +8,9 @@
     "node": ">=22"
   },
   "bin": {
-    "redaction-gate": "./bin/redaction-gate.js"
+    "redaction-gate": "./bin/redaction-gate.js",
+    "pii-gate": "./bin/pii-gate.mjs",
+    "pii-redaction-gate": "./bin/pii-gate.mjs"
   },
   "types": "./index.d.ts",
   "files": [
@@ -48,6 +50,18 @@
     "./gate": {
       "types": "./types/gate.d.ts",
       "default": "./src/gate.js"
+    },
+    "./fhir": {
+      "types": "./types/fhir.d.ts",
+      "default": "./src/fhirRedactor.js"
+    },
+    "./fhirRedactor": {
+      "types": "./types/fhir.d.ts",
+      "default": "./src/fhirRedactor.js"
+    },
+    "./sarif": {
+      "types": "./types/sarif.d.ts",
+      "default": "./src/sarif.js"
     },
     "./package.json": "./package.json"
   },

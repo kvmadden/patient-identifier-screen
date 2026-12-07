@@ -57,6 +57,22 @@ export {
   normalizeSafeHarborQuasiIdentifiers,
   checksumPatternRules,
 } from "./checksums.js";
+export {
+  CANONICAL_FHIR_CODING_SYSTEMS,
+  FHIR_SAFE_HARBOR_CATEGORIES,
+  isCanonicalCodingSystem,
+  redactFhirResource,
+  redactStructuredJson,
+} from "./fhirRedactor.js";
+export {
+  SARIF_VERSION,
+  SARIF_SCHEMA,
+  SARIF_RULES,
+  SCANNABLE_EXTENSIONS,
+  scanContentToFindings,
+  buildSarifLog,
+  scanPathsToSarif,
+} from "./sarif.js";
 
 import { RedactionConfigError as ConfigError } from "./profiles.js";
 import { MIN_KNOWN_NAME } from "./names.js";

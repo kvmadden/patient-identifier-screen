@@ -696,6 +696,321 @@ export function combineGate(base, { parsed = null, body = null, bodyOriginal = n
   return seal(attachChanges(gate, changes));
 }
 
+// ── structured FHIR & JSON gate composition ──────────────────────────
+// Composes a sealed structured result exclusively from already-sealed
+// redactText() leaves and strictly validated HL7 FHIR / Safe Harbor structural
+// tokens. Raw strings, unsealed parts, and spoofed URIs fail closed.
+
+const STRUCTURED_REDACTED_TOKEN_RE = /^\[(?:name|dob|date|age|address|phone|fax|email|ssn|mbi|mrn|npi|dea|account|card|url|ip|device|license|vehicle|coords|photo-redacted|identifier-redacted|redacted|redaction-blocked)\]$/;
+const SAFE_HARBOR_ZIP3_DENY = new Set([
+  "036", "059", "063", "102", "203", "556", "692", "790",
+  "821", "823", "830", "831", "878", "879", "884", "890", "893",
+]);
+const CANONICAL_EXACT_URIS = new Set([
+  "http://loinc.org",
+  "https://loinc.org",
+  "http://snomed.info/sct",
+  "https://snomed.info/sct",
+  "http://www.nlm.nih.gov/research/umls/rxnorm",
+  "https://www.nlm.nih.gov/research/umls/rxnorm",
+  "http://unitsofmeasure.org",
+  "https://unitsofmeasure.org",
+  "http://www.ama-assn.org/go/cpt",
+  "https://www.ama-assn.org/go/cpt",
+  "urn:ietf:bcp:47",
+  "urn:ietf:bcp:13",
+  "urn:iso:std:iso:3166",
+  "urn:iso:std:iso:4217",
+  "urn:oid:2.16.840.1.113883.6.96",
+  "urn:oid:2.16.840.1.113883.6.1",
+  "urn:oid:2.16.840.1.113883.6.88",
+  "urn:oid:2.16.840.1.113883.6.90",
+  "urn:oid:2.16.840.1.113883.4.6",
+  "urn:oid:2.16.840.1.113883.4.814",
+]);
+const CANONICAL_URI_PREFIX_RE = /^https?:\/\/(?:hl7\.org\/fhir\/(?:sid\/(?:icd-10-cm|icd-10|icd-9-cm|ndc|cvx|us-ssn|us-mbi|us-npi)|StructureDefinition\/[A-Za-z0-9._-]+|[A-Za-z0-9/._-]+)|terminology\.hl7\.org\/(?:CodeSystem|ValueSet)\/[A-Za-z0-9._-]+)$/;
+const FHIR_RESOURCE_TYPES = new Set([
+  "Bundle", "Patient", "Practitioner", "PractitionerRole", "RelatedPerson", "Person",
+  "Organization", "Location", "Coverage", "Claim", "ClaimResponse", "ExplanationOfBenefit",
+  "Observation", "DiagnosticReport", "DocumentReference", "Medication", "MedicationRequest",
+  "MedicationStatement", "MedicationAdministration", "MedicationDispense", "Condition",
+  "Procedure", "Encounter", "AllergyIntolerance", "Immunization", "CarePlan", "CareTeam",
+  "Goal", "ServiceRequest", "Specimen", "Device", "Media", "Binary", "Composition",
+  "Provenance", "AuditEvent", "Consent", "Account", "Appointment", "QuestionnaireResponse",
+]);
+const FHIR_STRUCTURAL_ENUMS = new Set([
+  "final", "preliminary", "amended", "corrected", "cancelled", "entered-in-error", "unknown",
+  "registered", "partial", "active", "inactive", "resolved", "remission", "recurrence", "relapse",
+  "unconfirmed", "provisional", "differential", "confirmed", "refuted", "completed", "in-progress",
+  "on-hold", "stopped", "draft", "current", "superseded", "male", "female", "other",
+  "collection", "document", "message", "transaction", "transaction-response", "batch",
+  "batch-response", "history", "searchset", "generated", "extensions", "additional", "empty",
+  "anonymous", "masked", "usual", "official", "temp", "nickname", "old", "maiden", "secondary",
+  "phone", "fax", "email", "pager", "url", "sms", "home", "work", "mobile", "billing",
+  "postal", "physical", "both", "order", "plan", "proposal", "original-order", "reflex-order",
+  "filler-order", "instance-order", "option", "claim", "preauthorization", "predetermination",
+  "institutional", "oral", "pharmacy", "professional", "vision", "self", "related", "spouse",
+  "child", "other-relationship", "USD", "EUR", "CAD", "GBP", "AUD", "CHF", "JPY",
+  "s", "min", "h", "d", "wk", "mo", "a",
+]);
+const IDENTIFIER_NUMBER_KEY_RE = /(?:^|[._-])(?:ssn|mrn|mbi|npi|dea|phone|fax|zip|zipCode|postal|postalCode|account|member|subscriber|subscriberId|license|serial|serialNumber|lotNumber|vin|id)$/i;
+
+function isAllowedCanonicalUri(uri) {
+  return typeof uri === "string" && (CANONICAL_EXACT_URIS.has(uri) || CANONICAL_URI_PREFIX_RE.test(uri));
+}
+
+function escapeXhtml(s) {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function encodeUtf8Base64(s) {
+  const bytes = new TextEncoder().encode(s);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+/** Return a sealed, blocked structured result when validation or redaction fails. */
+export function blockedStructuredGate(rootKey, profileName, stage, aliasKeys = [], fields = undefined) {
+  const obj = {
+    [rootKey]: null,
+    redacted: true,
+    blocked: true,
+    status: "blocked",
+    hits: [{ tier: "engine", type: "blocked", count: 1 }],
+    review: [],
+    scan: null,
+    profile: profileName ?? null,
+    error: fields && fields.length ? { stage, fields: fields.slice(0, 20) } : { stage },
+  };
+  for (const k of aliasKeys) if (k !== rootKey) defineOwn(obj, k, null);
+  return seal(attachChanges(obj, []));
+}
+
+/**
+ * Compose a sealed, deep-frozen structured result from sealed redactText() parts
+ * and verified structural leaves. Hand-built raw strings or spoofed tokens fail closed.
+ */
+export function composeStructuredGate(rootKey, tree, { profileName = DEFAULT_PROFILE, aliasKeys = [], changes = [] } = {}) {
+  const profile = profileName && Object.prototype.hasOwnProperty.call(PROFILES, profileName) ? PROFILES[profileName] : null;
+  if (!profile || typeof rootKey !== "string" || !rootKey) return blockedStructuredGate(rootKey || "data", null, "profile", aliasKeys);
+
+  const counts = new Map();
+  const review = [];
+  const exempt = [];
+  const blockedFields = [];
+  const ancestors = new Set();
+  let status = "clean";
+  let nodes = 0;
+  let characters = 0;
+  let read = 0;
+  let fields = 0;
+  let anyRedacted = Array.isArray(changes) && changes.length > 0;
+
+  const failField = (field) => {
+    status = "blocked";
+    if (blockedFields.length < 20) blockedFields.push(field || "(root)");
+    return BLOCKED_TEXT;
+  };
+
+  const foldSealedPart = (part, field) => {
+    if (!isSealed(part) || typeof part.text !== "string" || part.profile !== profileName) {
+      failField(field);
+      return null;
+    }
+    fields++;
+    if (part.scan) {
+      characters += part.scan.characters;
+      read += part.scan.read;
+      for (const e of part.scan.exempt) exempt.push({ field, ...e });
+    }
+    mergeHits(counts, part.hits);
+    status = worst(status, part.status);
+    if (part.redacted) anyRedacted = true;
+    if (part.blocked) {
+      failField(field);
+      return null;
+    }
+    for (const item of part.review) review.push({ field, ...item });
+    return part.text;
+  };
+
+  const keySafe = (k) => {
+    if (typeof k !== "string") return false;
+    if (k === "") return true;
+    if (/^_?[a-z][A-Za-z0-9_]{0,48}$/.test(k) && !/\d{4}/.test(k)) {
+      const light = redactText(k, { profile: "light" });
+      return light.status === "clean" && light.text === k;
+    }
+    const check = redactText(k, { profile: profileName });
+    return check.status === "clean" && check.text === k;
+  };
+
+  const unwrap = (node, field, depth, parentKey) => {
+    if (node === null) return null;
+    if (++nodes > MAX_NODES || depth > MAX_DEPTH) return failField(field);
+    const t = typeof node;
+    if (t === "boolean") return node;
+    if (t !== "object") return failField(field);
+    if (ancestors.has(node)) return failField(field);
+
+    if (isPlainObject(node) && Object.prototype.hasOwnProperty.call(node, "__structuredLeaf")) {
+      const kind = node.__structuredLeaf;
+      if (kind === "sealed-text") {
+        const out = foldSealedPart(node.part, field);
+        return out === null ? BLOCKED_TEXT : out;
+      }
+      if (kind === "xhtml-div") {
+        const out = foldSealedPart(node.part, field);
+        return out === null ? BLOCKED_TEXT : `<div xmlns="http://www.w3.org/1999/xhtml">${escapeXhtml(out)}</div>`;
+      }
+      if (kind === "redacted-token") {
+        if (typeof node.token !== "string" || !STRUCTURED_REDACTED_TOKEN_RE.test(node.token)) return failField(field);
+        anyRedacted = true;
+        if (typeof node.hitType === "string" && /^[a-z0-9-]+$/.test(node.hitType)) {
+          mergeHits(counts, [{ tier: "fhir", type: node.hitType, count: 1 }]);
+        }
+        return node.token;
+      }
+      if (kind === "clinical-number") {
+        if (typeof node.value !== "number" || !Number.isFinite(node.value)) return failField(field);
+        if (parentKey && IDENTIFIER_NUMBER_KEY_RE.test(parentKey)) return failField(field);
+        return node.value;
+      }
+      if (kind === "safe-harbor-value") {
+        const v = node.value;
+        if (node.subkind === "age") {
+          if (v !== "90+" && !/^(?:[0-9]|[1-8][0-9])$/.test(String(v))) return failField(field);
+          if (v === "90+") {
+            anyRedacted = true;
+            mergeHits(counts, [{ tier: "fhir", type: "age", count: 1 }]);
+          }
+          return typeof v === "number" ? v : String(v);
+        }
+        if (node.subkind === "zip3") {
+          if (typeof v !== "string" || !/^\d{3}$/.test(v) || (v !== "000" && SAFE_HARBOR_ZIP3_DENY.has(v))) return failField(field);
+          anyRedacted = true;
+          mergeHits(counts, [{ tier: "fhir", type: "address", count: 1 }]);
+          return v;
+        }
+        if (node.subkind === "event-year") {
+          if (typeof v !== "string" || !/^(?:19\d\d|20\d\d)$/.test(v)) return failField(field);
+          if (node.scrubbed) {
+            anyRedacted = true;
+            mergeHits(counts, [{ tier: "fhir", type: "date", count: 1 }]);
+          }
+          return v;
+        }
+        if (node.subkind === "birth-year") {
+          if (typeof v !== "string" || !/^(?:19\d\d|20\d\d)$/.test(v) || typeof node.refYear !== "number" || !Number.isFinite(node.refYear)) {
+            return failField(field);
+          }
+          const age = node.refYear - Number(v);
+          if (age < 0 || age > 89) return failField(field);
+          anyRedacted = true;
+          mergeHits(counts, [{ tier: "fhir", type: "dob", count: 1 }]);
+          return v;
+        }
+        if (node.subkind === "pseudonym-ref") {
+          if (typeof v !== "string" || !/^(?:(?:[A-Z][A-Za-z]{1,40}\/)?redacted-[1-9]\d{0,5}|urn:uuid:00000000-0000-4000-8000-[0-9a-f]{12})$/.test(v)) {
+            return failField(field);
+          }
+          anyRedacted = true;
+          return v;
+        }
+        if (node.subkind === "base64-sealed-text") {
+          const out = foldSealedPart(node.part, field);
+          return out === null ? BLOCKED_TEXT : encodeUtf8Base64(out);
+        }
+        return failField(field);
+      }
+      if (kind === "canonical-uri") {
+        if (!isAllowedCanonicalUri(node.uri)) return failField(field);
+        return node.uri;
+      }
+      if (kind === "clinical-code") {
+        if (node.subkind === "resource-type") {
+          return typeof node.code === "string" && FHIR_RESOURCE_TYPES.has(node.code) ? node.code : failField(field);
+        }
+        if (node.subkind === "fhir-enum") {
+          return typeof node.code === "string" && FHIR_STRUCTURAL_ENUMS.has(node.code) ? node.code : failField(field);
+        }
+        if (node.subkind === "coding-code") {
+          if (!isAllowedCanonicalUri(node.system) || typeof node.code !== "string") return failField(field);
+          if (!/^[A-Za-z0-9._:/%+*[\]()-]{1,40}$/.test(node.code) || /^\d{3}-\d{2}-\d{4}$/.test(node.code)) return failField(field);
+          return node.code;
+        }
+        if (node.subkind === "coding-display") {
+          if (!isAllowedCanonicalUri(node.system) || typeof node.display !== "string" || node.display.length > 240) return failField(field);
+          const lightCheck = redactText(node.display, { profile: "light" });
+          if (lightCheck.status !== "clean" || lightCheck.text !== node.display) return failField(field);
+          return node.display;
+        }
+        if (node.subkind === "ucum-unit") {
+          if (typeof node.code !== "string" || !/^[A-Za-z0-9/%.*[\]()_^+-]{1,24}$/.test(node.code) || /\d{5}/.test(node.code)) return failField(field);
+          return node.code;
+        }
+        return failField(field);
+      }
+      return failField(field);
+    }
+
+    ancestors.add(node);
+    try {
+      if (Array.isArray(node)) {
+        if (!isPlainArray(node)) return failField(field);
+        const out = [];
+        for (let i = 0; i < node.length; i++) out.push(unwrap(node[i], `${field}[${i}]`, depth + 1, parentKey));
+        return out;
+      }
+      if (!isPlainObject(node)) return failField(field);
+      const out = {};
+      for (const k of Object.keys(node)) {
+        if (!keySafe(k)) {
+          failField(`${field || "(root)"} (key)`);
+          continue;
+        }
+        defineOwn(out, k, unwrap(node[k], field ? `${field}.${k}` : k, depth + 1, k));
+      }
+      return out;
+    } finally {
+      ancestors.delete(node);
+    }
+  };
+
+  const assembled = unwrap(tree, rootKey, 0, undefined);
+  if (status === "blocked") {
+    return blockedStructuredGate(rootKey, profile.name, "structured", aliasKeys, blockedFields);
+  }
+  const { checks, notChecked } = profileChecks(profile);
+  const safeChanges = Array.isArray(changes) ? changes.map((c) => ({ field: String(c.field), before: String(c.before), after: String(c.after) })) : [];
+  const result = {
+    [rootKey]: assembled,
+    redacted: anyRedacted,
+    blocked: false,
+    status,
+    hits: hitsFromMap(counts),
+    review,
+    scan: {
+      profile: profile.name,
+      characters,
+      read,
+      exempt,
+      checks,
+      notChecked,
+      knownGaps: KNOWN_GAPS,
+      fields,
+    },
+    profile: profile.name,
+  };
+  for (const k of aliasKeys) if (k !== rootKey) defineOwn(result, k, assembled);
+  return seal(attachChanges(result, safeChanges));
+}
+
 /**
  * meta.redaction provenance stamp. Carries which tiers and types hit and how
  * often, never the original text. The clock is injectable for reproducible
@@ -716,6 +1031,8 @@ export default {
   isSealed,
   combineGate,
   blockedGate,
+  composeStructuredGate,
+  blockedStructuredGate,
   redactText,
   redactParsedTranscript,
   redactSummaryFields,

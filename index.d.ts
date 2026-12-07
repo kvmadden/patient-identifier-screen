@@ -5,7 +5,7 @@ export type ProfileName = "light" | "standard" | "identifiers" | "strict";
 export type Status = "clean" | "review" | "blocked";
 
 export interface Hit {
-  tier: "pattern" | "name" | "topic" | "engine";
+  tier: "pattern" | "name" | "topic" | "fhir" | "engine";
   type: string;
   count: number;
 }
@@ -151,3 +151,44 @@ export function isRestrictedSafeHarborZip(zip: unknown): boolean;
 export function normalizeSafeHarborZip(zip: unknown): string | null;
 export function normalizeSafeHarborQuasiIdentifiers(record?: { age?: unknown; zip?: unknown }): Readonly<{ age: string | null; zip: string | null; ageAggregated: boolean; zipZeroed: boolean }>;
 export function checksumPatternRules(): ReadonlyArray<{ readonly type: string; readonly re: RegExp; readonly validate: (m: string) => boolean }>;
+
+export interface FhirRedactOptions extends RedactOptions {
+  preserveSafeHarborYear?: boolean;
+}
+
+export interface FhirRedactResult extends RecordBase {
+  readonly resource: Record<string, unknown> | null;
+  readonly data: Record<string, unknown> | null;
+}
+
+export interface StructuredJsonRedactResult extends RecordBase {
+  readonly data: unknown;
+  readonly value: unknown;
+  readonly resource?: Record<string, unknown> | null;
+}
+
+export const CANONICAL_FHIR_CODING_SYSTEMS: readonly string[];
+export const FHIR_SAFE_HARBOR_CATEGORIES: readonly string[];
+export function isCanonicalCodingSystem(uri: unknown): boolean;
+export function redactFhirResource(resource: unknown, opts?: FhirRedactOptions): FhirRedactResult;
+export function redactStructuredJson(value: unknown, opts?: FhirRedactOptions): StructuredJsonRedactResult;
+
+export interface SarifFinding {
+  readonly uri?: string;
+  readonly ruleId: string;
+  readonly level: "error" | "warning" | "note";
+  readonly message: string;
+  readonly startLine: number;
+  readonly startColumn: number;
+  readonly endLine: number;
+  readonly endColumn: number;
+}
+
+export const SARIF_VERSION: "2.1.0";
+export const SARIF_SCHEMA: string;
+export const SARIF_RULES: readonly unknown[];
+export const SCANNABLE_EXTENSIONS: readonly string[];
+export function scanContentToFindings(content: string, opts?: { filePath?: string; formatHint?: string; profile?: ProfileName; peopleMap?: PeopleMap; referenceDate?: string | Date; includeReview?: boolean }): SarifFinding[];
+export function buildSarifLog(fileFindings: SarifFinding[], opts?: { toolVersion?: string }): Record<string, unknown>;
+export function scanPathsToSarif(targetPaths: string[], opts?: { baseDir?: string; profile?: ProfileName; peopleMap?: PeopleMap; referenceDate?: string | Date; includeReview?: boolean; toolVersion?: string }): { sarif: Record<string, unknown>; findings: SarifFinding[]; findingsCount: number; errorCount: number; warningCount: number; scannedFiles: number };
+
