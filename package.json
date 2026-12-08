@@ -1,6 +1,6 @@
 {
   "name": "layered-pii-redaction",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "A fail-closed PII redaction gate for clinical free text bound for a model prompt or a datastore: validated pattern rules, an evidence-based name classifier built on public vocabularies, a residual scan that sends undecided spans to review, and a send guard that accepts only sealed results. Rule-based. Not certified de-identification.",
   "type": "module",
   "license": "UNLICENSED",
@@ -19,6 +19,7 @@
     "types/",
     "index.d.ts",
     "data/lexicon/manifest.json",
+    "docs/metrics.json",
     "data/redaction-people.json",
     "data/people-map.example.json",
     "README.md",
@@ -30,7 +31,7 @@
     "test": "node --test --test-concurrency=1 'test/**/*.test.js'",
     "eval": "node eval/run.js",
     "compare": "node eval/compare.js",
-    "check": "node eval/compare.js --check && node scripts/build-lexicon.mjs --check",
+    "check": "node eval/compare.js --check && node scripts/build-lexicon.mjs --check && node scripts/build-metrics.mjs --check",
     "demo": "node scripts/serve-demo.js",
     "start": "node scripts/serve-demo.js"
   },
