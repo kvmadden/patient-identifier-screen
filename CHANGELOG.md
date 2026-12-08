@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.0 (December 2026)
+
+Added:
+
+- `docs/metrics.json`, the blind held-out headline counts, generated from the scored run by `scripts/build-metrics.mjs` and checked by `npm run check`. Other apps read these numbers from a pinned tag of this repo instead of copying them.
+- The demo page states that notes are fictional and that the screen is not validated de-identification, and links to the one-note showcase. The showcase links back to the inspector.
+
 ## 2.0.0 (November 2026)
 
 Breaking changes:

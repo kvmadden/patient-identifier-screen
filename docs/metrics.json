@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "note": "Blind held-out run on synthetic notes, scored once. Counts only. Not HIPAA de-identification.",
+  "source": "fresh-test/v1/results/scored-2d2011ff449da01b.json",
+  "documents": 132,
+  "setHash": "2d2011ff449da01bb3200b5f2832cb40faa70323cc85a5f97a79446dd4f71055",
+  "scoredAt": "2026-11-03T16:26:56.532Z",
+  "scorerCommit": "30b6061e96371104c041d3fa5fd0fd1ccd9674c3",
+  "gateVersion": "REDACTION_VERSION 3, identifiers profile",
+  "gate": {
+    "engine": "gate-empty",
+    "identifiers": 2577,
+    "removed": 2037,
+    "leftInClean": 12,
+    "leftInReview": 528,
+    "reviewDocuments": 120,
+    "cleanDocuments": 12,
+    "cleanDocumentsWithLeak": 8,
+    "clinicalSpans": 9198,
+    "clinicalSpansIntact": 9142
+  },
+  "presidio": {
+    "engine": "presidio",
+    "identifiers": 2577,
+    "removed": 1876,
+    "leftInClean": 701,
+    "clinicalSpans": 9198,
+    "clinicalSpansIntact": 8445
+  }
+}

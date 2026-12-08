@@ -51,6 +51,7 @@ a { color: inherit; }
 .brand .what { padding-left: 16px; border-left: 1px solid var(--rule); font-size: 15px; color: var(--slate); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .top a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--edge); border-radius: 2px; background: var(--page); text-decoration: none; font: 500 14px/1 var(--sans); white-space: nowrap; }
 .top a:hover { border-color: var(--ink); }
+.top > span { display: flex; gap: 8px; }
 
 /* The desk: before and after */
 .desk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; padding: 24px 32px; min-height: 0; }
@@ -134,7 +135,7 @@ mark.removed.lit { box-shadow: inset 0 0 0 1.5px var(--ink), 0 0 0 4px rgba(28, 
 <div class="frame">
   <header class="top">
     <div class="brand"><span class="mark">pii</span><b>Patient Identifier Screen</b><span class="what">One synthetic note through the gate, run live in this page</span></div>
-    <a href="https://github.com/kvmadden/pii-redaction-gate/blob/main/fresh-test/v1/results/scored-2d2011ff449da01b.md">Blind report</a>
+    <span><a href="../">Open inspector</a> <a href="https://github.com/kvmadden/patient-identifier-screen/blob/main/fresh-test/v1/results/scored-2d2011ff449da01b.md">Blind report</a></span>
   </header>
 
   <main class="desk" id="desk" aria-label="Before and after the gate">
