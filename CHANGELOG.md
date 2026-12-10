@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+Added:
+
+- `scan-history`, a git history scanner. It reads every line ever added on every ref, merge and stash, and every commit message, runs the gate, and reports identifier types, counts, files and the first commit. It never prints a matched value. A self-test plants synthetic values in a deleted file before each run, so an empty result cannot be a blind one. Exits 1 on any hit, 2 when the self-test fails or no repository is given.
+
 ## 2.1.0 (December 2026)
 
 Added:

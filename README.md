@@ -184,6 +184,17 @@ Drop into `.github/workflows/pii-code-scanning.yml` with `github/codeql-action/u
     sarif_file: pii-gate.sarif
 ```
 
+## Scan a repository's git history
+
+A file deleted from the tip still lives in history. `scan-history` reads every line ever added on every branch, tag, merge and stash, plus every commit message, runs the `identifiers` profile, and prints identifier types, counts, file paths and the first commit that added them. It never prints a matched value.
+
+```sh
+node bin/scan-history.mjs <repo> [...more] [--json]
+node bin/scan-history.mjs --self-test
+```
+
+Before each run it plants synthetic values in a file, deletes the file and requires the scan to find them. It exits 1 when any history has a hit, 2 when the self-test fails or no repository is given, and 0 when every history is clean. Lockfiles, source maps and binary files are skipped. Synthetic test data in a repository counts as a hit, so read the file list before acting.
+
 ## Profiles and sources
 
 | Profile | Tiers | Used for |
