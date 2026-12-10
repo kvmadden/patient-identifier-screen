@@ -10,7 +10,8 @@
   "bin": {
     "redaction-gate": "./bin/redaction-gate.js",
     "pii-gate": "./bin/pii-gate.mjs",
-    "pii-redaction-gate": "./bin/pii-gate.mjs"
+    "pii-redaction-gate": "./bin/pii-gate.mjs",
+    "scan-history": "./bin/scan-history.mjs"
   },
   "types": "./index.d.ts",
   "files": [
