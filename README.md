@@ -302,6 +302,16 @@ node eval/run.js              # print per-profile results on the development sni
 node scripts/build-demo.js    # copy the runtime modules into docs/runtime (checked by test)
 ```
 
+The showcase captures in `docs/showcase/media/` come from `scripts/capture-showcase.mjs`. Playwright is a pinned dev dependency, so the engine itself still needs no install. From a clean clone:
+
+```bash
+npm ci                           # installs the locked playwright, nothing else
+npx playwright install chromium  # one-time browser download for that version
+npm run capture:showcase         # writes three PNGs, exits 1 if any viewport scrolls
+```
+
+It needs no `NODE_PATH` or sibling checkout. It serves `docs/` on a free loopback port, then fails if 1600x1000, 1440x900 or 390x844 scrolls in either direction, clips a panel or throws a page error. CI runs the same check in the Playwright image after the browser flow test.
+
 To regenerate the comparison with the baselines, export each commit's `src` to a folder outside the tree, written `<export>` here (for example `git archive 91c4e16 src | tar -x -C <export>/91c4e16`, plus a `package.json` with `"type": "module"`) and run `node eval/compare.js --write --engine release=91c4e16=<export>/91c4e16/src/engine.js --engine previous=facae00=<export>/facae00/src/engine.js`.
 
 Rebuilding the lexicon needs the six source files listed in the manifest. The script refuses any file whose SHA-256 differs from the pinned value. CI runs the tests and both checks on Node 22 and 24.

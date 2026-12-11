@@ -39,11 +39,16 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - name: Install pinned browser test driver (not an app dependency)
+      - name: Install the locked browser test driver (dev dependency only)
+        run: npm ci --ignore-scripts
+      - name: Locked Playwright matches the image's Chromium
         env:
           PLAYWRIGHT_IMAGE: *playwright_image
         run: |
           image_tag=${PLAYWRIGHT_IMAGE##*:v}
-          npm install --no-save --package-lock=false --ignore-scripts "playwright@${image_tag%-noble}"
+          locked=$(node -p "require('playwright/package.json').version")
+          test "$locked" = "${image_tag%-noble}" || { echo "package-lock has playwright $locked, image is ${image_tag%-noble}"; exit 1; }
       - name: Verify synthetic review, refusal and simulated-send flows
         run: node test/browser-flow.cjs
+      - name: Showcase fits one screen at 1600x1000, 1440x900 and 390x844
+        run: npm run capture:showcase

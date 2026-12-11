@@ -1,19 +1,16 @@
 // Capture the showcase page at three viewports for review and for the README.
 // Synthetic-only: the page runs the local engine on one fictional note.
 //
-// Playwright is not an app dependency. Use a copy already on the machine, for
-// example: NODE_PATH=<folder holding node_modules/playwright> node scripts/capture-showcase.mjs
+// Playwright is a pinned dev dependency, not a runtime one. From a clean clone:
+// npm ci, npx playwright install chromium, npm run capture:showcase.
 // The script uses the same local static server as `npm run demo` (docs/ only,
 // loopback, a free port), writes viewport PNGs at device scale 2 to
 // docs/showcase/media/, and fails if any viewport scrolls in either direction or
 // any visible page clips its text. The showcase is meant to fit one screen.
 import { spawn } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
-
-const require = createRequire(import.meta.url)
-const { chromium } = require('playwright')
+import { chromium } from 'playwright'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const OUT = fileURLToPath(new URL('../docs/showcase/media/', import.meta.url))
@@ -44,9 +41,10 @@ function startServer() {
 
 mkdirSync(OUT, { recursive: true })
 const { child, url } = await startServer()
-const browser = await chromium.launch()
+let browser
 let failed = false
 try {
+  browser = await chromium.launch()
   for (const shot of SHOTS) {
     const context = await browser.newContext({ viewport: { width: shot.width, height: shot.height }, deviceScaleFactor: 2 })
     const page = await context.newPage()
@@ -71,7 +69,7 @@ try {
     await context.close()
   }
 } finally {
-  await browser.close()
+  await browser?.close()
   child.kill()
 }
 if (failed) {

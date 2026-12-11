@@ -34,7 +34,8 @@
     "compare": "node eval/compare.js",
     "check": "node eval/compare.js --check && node scripts/build-lexicon.mjs --check && node scripts/build-metrics.mjs --check",
     "demo": "node scripts/serve-demo.js",
-    "start": "node scripts/serve-demo.js"
+    "start": "node scripts/serve-demo.js",
+    "capture:showcase": "node scripts/capture-showcase.mjs"
   },
   "keywords": [
     "pii",
@@ -67,5 +68,8 @@
     },
     "./package.json": "./package.json"
   },
-  "author": "Kevin Madden <kevin@kvmadden.com>"
+  "author": "Kevin Madden <kevin@kvmadden.com>",
+  "devDependencies": {
+    "playwright": "1.56.1"
+  }
 }
