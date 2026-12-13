@@ -44,6 +44,16 @@ test("cli: usage errors exit 1", () => {
   assert.deepEqual(parseArgs(["--json", "-"]), { json: true, file: "-" });
 });
 
+test("cli: unknown options never echo untrusted argument text", () => {
+  for (const option of ["--FICTIONAL-IDENTIFIER-CANARY", "--FICTIONAL-IDENTIFIER-CANARY=FICTIONAL-VALUE-CANARY"]) {
+    const result = spawnSync(process.execPath, [BIN, option], { encoding: "utf8" });
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, /^redaction-gate: unknown option\nusage:/);
+    assert.doesNotMatch(result.stderr, /FICTIONAL-(IDENTIFIER|VALUE)-CANARY/);
+  }
+});
+
 test("cli: --json prints the whole result with the flagged text in each review item", () => {
   const r = cli(["--json"], "Seen at Riverside Clinic today.");
   const out = JSON.parse(r.stdout);
