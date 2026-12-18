@@ -93,7 +93,7 @@ test("history: a clean history reports zero hits but nonzero coverage", async (t
 test("history: a path that is not a repository fails loudly", async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "history-scan-norepo-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  await assert.rejects(scanRepo(dir), /git log failed/);
+  await assert.rejects(scanRepo(dir), /git (?:log|rev-parse) failed/);
 });
 
 test("history CLI: reports the leak by type and file, never prints a seeded value", async (t) => {
