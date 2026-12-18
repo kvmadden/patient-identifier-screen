@@ -21,6 +21,7 @@
     "index.d.ts",
     "data/lexicon/manifest.json",
     "docs/metrics.json",
+    "docs/scan-history.md",
     "data/redaction-people.json",
     "data/people-map.example.json",
     "README.md",

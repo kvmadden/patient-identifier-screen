@@ -12,6 +12,7 @@
 // lines it read.
 
 import { spawn, spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -20,7 +21,13 @@ import { redactText } from "./engine.js";
 export const HISTORY_SKIP_PATH = /(?:package-lock\.json|pnpm-lock\.yaml|yarn\.lock|\.min\.js|\.map|\.(?:png|jpe?g|gif|webp|ico|pdf|woff2?|ttf|mp3|wav|m4a|zip))$/i;
 const BATCH_LINES = 400;
 const BATCH_CHARS = 500_000;
-const MESSAGE_END = "@@HISTORY-SCAN-END-OF-MESSAGE";
+// The invocation contract a caller such as Toolbench relies on. docs/scan-history.md
+// documents it and test/history-contract.test.js holds the two together.
+export const HISTORY_CONTRACT = Object.freeze({
+  tool: "scan-history",
+  schemaVersion: 1,
+  exitCodes: Object.freeze({ clean: 0, hits: 1, error: 2 }),
+});
 export const EXPECTED_SELF_TEST_TYPES = Object.freeze(["name:name", "pattern:dob", "pattern:email", "pattern:phone", "pattern:ssn"]);
 
 /** Counts identifier hits by "tier:type". Only counts leave this function. */
@@ -47,24 +54,69 @@ function headerPath(line) {
   return HISTORY_SKIP_PATH.test(p) ? null : p;
 }
 
+// Read-only git: no optional lock writes, no lazy fetch into a partial clone, and no
+// replacement refs or grafts, which could show a clean stand-in for a commit that still
+// holds a leak.
+export const GIT_READ_ENV = Object.freeze({
+  GIT_OPTIONAL_LOCKS: "0",
+  GIT_NO_LAZY_FETCH: "1",
+  GIT_NO_REPLACE_OBJECTS: "1",
+  GIT_GRAFT_FILE: os.devNull,
+  GIT_TERMINAL_PROMPT: "0",
+});
+
+// Variables git exports to hooks (`git rev-parse --local-env-vars`). Inherited, they would
+// point every git call here, the self-test's commits included, at the caller's repository.
+const GIT_LOCAL_ENV = ["GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CONFIG", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT",
+  "GIT_OBJECT_DIRECTORY", "GIT_DIR", "GIT_WORK_TREE", "GIT_IMPLICIT_WORK_TREE", "GIT_GRAFT_FILE", "GIT_INDEX_FILE",
+  "GIT_NO_REPLACE_OBJECTS", "GIT_REPLACE_REF_BASE", "GIT_PREFIX", "GIT_SHALLOW_FILE", "GIT_COMMON_DIR"];
+
+export function gitEnv(extra = {}) {
+  const env = { ...process.env };
+  for (const name of GIT_LOCAL_ENV) delete env[name];
+  for (const name of Object.keys(env)) if (name.startsWith("GIT_CONFIG_KEY_") || name.startsWith("GIT_CONFIG_VALUE_")) delete env[name];
+  return { ...env, ...GIT_READ_ENV, ...extra };
+}
+
+const firstGitLine = (stderr) => (stderr || "").split("\n").map((l) => l.trim()).find((l) => l && !l.startsWith("hint:")) || "no message";
+
+// A shallow clone holds only part of its history, so a clean scan of it would be a partial
+// one. A folder inside a repository would scan the enclosing repository under its own name.
+function assertFullHistory(repo) {
+  const r = spawnSync("git", ["-C", repo, "rev-parse", "--is-shallow-repository", "--is-bare-repository", "--show-prefix"], { encoding: "utf8", env: gitEnv() });
+  if (r.error) throw new Error(`git could not start: ${r.error.code || r.error.message}`);
+  if (r.status !== 0) throw new Error(`git rev-parse failed in ${repo} (exit ${r.status}): ${firstGitLine(r.stderr)}`);
+  const [shallow, bare, prefix = ""] = r.stdout.split("\n");
+  if (shallow !== "false") throw new Error(`${repo} is a shallow clone, so part of its history is missing. Fetch the full history (git fetch --unshallow) and scan again`);
+  if (bare !== "true" && prefix.trim()) throw new Error(`${repo} is a folder inside a repository, not its top level. Pass the repository's top folder`);
+}
+
 export async function scanRepo(repo, { scanText = scanHistoryText } = {}) {
+  assertFullHistory(repo);
+  // Per-run markers, so a commit message can not end its own scan or forge a commit line.
+  const nonce = randomBytes(12).toString("hex");
+  const COMMIT_START = `@@COMMIT-${nonce} `;
+  const MESSAGE_END = `@@END-${nonce}`;
   const git = spawn(
     "git",
     // Each flag closes a way to read nothing and still say clean: --text reads files a
     // .gitattributes marks binary, --diff-merges shows lines typed during a merge or kept in a
     // stash, --no-renames shows a renamed file's content, and the explicit prefixes ignore a
-    // diff.noprefix or mnemonicPrefix in the target's own config.
-    ["-C", repo, "-c", "core.quotePath=false", "log", "--all", "-p", "--text", "--diff-merges=first-parent", "--no-renames",
+    // diff.noprefix or mnemonicPrefix in the target's own config. --root shows the first
+    // commit's lines whatever log.showRoot says, and --reflog reads older stashes and
+    // commits that were amended away but are still in the object store.
+    ["-C", repo, "-c", "core.quotePath=false", "-c", "advice.graftFileDeprecated=false", "-c", "log.showSignature=false",
+      "log", "--all", "--reflog", "--root", "-p", "--text", "--diff-merges=first-parent", "--no-renames",
       "--src-prefix=a/", "--dst-prefix=b/", "--no-color", "-U0", "--no-ext-diff", "--no-textconv",
-      `--format=@@COMMIT %h %ad%n%B%n${MESSAGE_END}`, "--date=short"],
-    { stdio: ["ignore", "pipe", "pipe"] },
+      `--format=${COMMIT_START}%h %ad%n%B%n${MESSAGE_END}`, "--date=short"],
+    { stdio: ["ignore", "pipe", "pipe"], env: gitEnv() },
   );
   git.stdout.setEncoding("utf8");
   const spawnError = new Promise((_, reject) => git.on("error", (e) => reject(new Error(`git could not start: ${e.code || e.message}`))));
   spawnError.catch(() => {});
   let stderr = "";
   git.stderr.on("data", (d) => { stderr += d; });
-  const result = { repo, commits: 0, addedLines: 0, byType: {}, files: {} };
+  const result = { repo, commits: 0, addedLines: 0, diffLines: 0, skippedChanges: 0, byType: {}, files: {} };
   let commit = null;
   let date = null;
   let file = null;
@@ -88,9 +140,9 @@ export async function scanRepo(repo, { scanText = scanHistoryText } = {}) {
   };
   let rest = "";
   const consume = (line) => {
-    if (line.startsWith("@@COMMIT ")) {
+    if (line.startsWith(COMMIT_START)) {
       flush();
-      [, commit, date] = line.split(" ");
+      [commit, date] = line.slice(COMMIT_START.length).split(" ");
       result.commits += 1;
       file = "(commit message)";
       inHeader = false;
@@ -104,7 +156,10 @@ export async function scanRepo(repo, { scanText = scanHistoryText } = {}) {
     }
     if (line.startsWith("diff --git ")) { flush(); file = null; inHeader = true; return; }
     if (inHeader) {
-      if (line.startsWith("+++ ")) file = headerPath(line);
+      if (line.startsWith("+++ ")) {
+        file = headerPath(line);
+        if (file === null && !line.startsWith("+++ /dev/null")) result.skippedChanges += 1;
+      }
       else if (line.startsWith("@@ ")) inHeader = false;
       return;
     }
@@ -117,6 +172,7 @@ export async function scanRepo(repo, { scanText = scanHistoryText } = {}) {
         if (buffer.length >= BATCH_LINES || chars >= BATCH_CHARS) flush();
       }
       result.addedLines += 1;
+      result.diffLines += 1;
     }
   };
   const read = async () => { for await (const chunk of git.stdout) handle(chunk); };
@@ -130,7 +186,7 @@ export async function scanRepo(repo, { scanText = scanHistoryText } = {}) {
   flush();
   const code = await Promise.race([spawnError, new Promise((resolve) => (git.exitCode !== null ? resolve(git.exitCode) : git.on("close", resolve)))]);
   // git's own message can quote a path but never file content.
-  if (code !== 0) throw new Error(`git log failed in ${repo} (exit ${code}): ${stderr.trim().split("\n")[0] || "no message"}`);
+  if (code !== 0) throw new Error(`git log failed in ${repo} (exit ${code}): ${firstGitLine(stderr)}`);
   return result;
 }
 
@@ -147,7 +203,7 @@ export function syntheticLeak() {
 }
 
 export function commitAll(dir, message) {
-  const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.invalid", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.invalid" };
+  const env = gitEnv({ GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.invalid", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.invalid" });
   const run = (...args) => {
     const r = spawnSync("git", ["-C", dir, "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { encoding: "utf8", env });
     if (r.status !== 0) throw new Error(`git ${args[0]} failed: ${(r.stderr || "").trim()}`);
@@ -160,7 +216,8 @@ export function commitAll(dir, message) {
 export async function selfTest({ scanText = scanHistoryText } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "history-scan-self-test-"));
   try {
-    spawnSync("git", ["-C", dir, "init", "-q"]);
+    const init = spawnSync("git", ["-C", dir, "init", "-q"], { encoding: "utf8", env: gitEnv() });
+    if (init.status !== 0) throw new Error(`git init failed: ${init.error?.code || firstGitLine(init.stderr)}`);
     fs.writeFileSync(path.join(dir, "planted.txt"), syntheticLeak());
     commitAll(dir, "plant");
     fs.rmSync(path.join(dir, "planted.txt"));

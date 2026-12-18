@@ -193,7 +193,7 @@ node bin/scan-history.mjs <repo> [...more] [--json]
 node bin/scan-history.mjs --self-test
 ```
 
-Before each run it plants synthetic values in a file, deletes the file and requires the scan to find them. It exits 1 when any history has a hit, 2 when the self-test fails or no repository is given, and 0 when every history is clean. Lockfiles, source maps and binary files are skipped. Synthetic test data in a repository counts as a hit, so read the file list before acting.
+Before each run it plants synthetic values in a file, deletes the file and requires the scan to find them. It is read-only. It exits 1 when any history has a hit, 0 when every history was read in full and is clean, and 2 when nothing trustworthy was scanned: a failed self-test, bad arguments, a git read error, a shallow clone, or a history with no commits. With `--json`, stdout is always one versioned JSON object, errors included. [docs/scan-history.md](docs/scan-history.md) is the full invocation contract for tools that call it. Lockfiles, source maps and binary files are skipped. Synthetic test data in a repository counts as a hit, so read the file list before acting.
 
 ## Profiles and sources
 

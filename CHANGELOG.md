@@ -5,6 +5,11 @@
 Added:
 
 - `scan-history`, a git history scanner. It reads every line ever added on every ref, merge and stash, and every commit message, runs the gate, and reports identifier types, counts, files and the first commit. It never prints a matched value. A self-test plants synthetic values in a deleted file before each run, so an empty result cannot be a blind one. Exits 1 on any hit, 2 when the self-test fails or no repository is given.
+- `scan-history` invocation contract (`docs/scan-history.md`, `HISTORY_CONTRACT` in `src/history.js`). `--json` prints one object with `tool`, `schemaVersion`, `status` and `exitCode` on every exit path, errors included. Adds `--help`.
+
+Fixed:
+
+- `scan-history` could report clean without reading the full history. A shallow clone, a repository with no commits, a `git replace` ref or a graft over the leaking commit each exited 0. Each now exits 2 or reads through to the real commit. It also now reads the first commit whatever `log.showRoot` says, reads older stashes and amended commits through the reflog, refuses a folder inside a repository, never lazy-fetches into a partial clone, uses per-run message markers, and drops hook variables such as `GIT_DIR` and `GIT_INDEX_FILE` so the self-test can't commit into a caller's repository. With several repositories, a later error no longer hides an earlier hit. Results add `diffLines` and `skippedChanges`.
 
 ## 2.1.0 (December 2026)
 
