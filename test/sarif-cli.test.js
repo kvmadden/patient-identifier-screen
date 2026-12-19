@@ -369,6 +369,25 @@ test("pii-gate CLI: invalid people-map or unknown CLI option fails closed with n
   assert.equal(noPaths.code, 1);
 });
 
+test("pii-gate CLI: usage diagnostics never echo untrusted arguments", () => {
+  const canary = "FICTIONAL-ARGUMENT-CANARY";
+  const cases = [
+    { args: [canary], message: "unknown subcommand" },
+    { args: ["scan", ".", "--" + canary], message: "unknown option" },
+    { args: ["scan", ".", "--" + canary + "=" + canary], message: "unknown option" },
+    { args: ["scan", ".", "--format", canary], message: "unsupported --format" },
+    { args: ["scan", ".", "--format=" + canary], message: "unsupported --format" },
+  ];
+  for (const { args, message } of cases) {
+    const result = spawnSync(process.execPath, [CLI_PATH, ...args], { encoding: "utf8" });
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, "");
+    assert.ok(result.stderr.startsWith("pii-gate: " + message));
+    assert.match(result.stderr, /usage:/);
+    assert.ok(!result.stderr.includes(canary));
+  }
+});
+
 test("pii-gate CLI: redact-json subcommand scrubs arbitrary JSON files", (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pii-json-cli-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
