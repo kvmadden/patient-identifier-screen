@@ -127,4 +127,18 @@ export function isEnglish(word) {
   return lookup(word).english;
 }
 
-export default { lookup, wordClass, isClinical, isEnglish };
+// The generated diagnosis list spells these out ("coronary artery disease",
+// "myocardial infarction"), so the short form is not a clinical key. "TIA" is
+// a key and also a given name, so wordClass calls it eponymous and the name
+// tier would otherwise remove the abbreviation. Matched only as a whole token
+// whose every letter is a capital. A digit may sit inside (T2DM). "Cad" and
+// "Tia" stay on the name path.
+const CLINICAL_ABBREVIATIONS = new Set(["cad", "ascvd", "mi", "chd", "pci", "cabg", "pad", "tia", "stemi", "t2dm", "htn"]);
+
+export function isClinicalAbbreviation(word) {
+  const raw = String(word).replace(/['’]s$/iu, "");
+  if (!/^[\p{Lu}0-9]+$/u.test(raw)) return false;
+  return CLINICAL_ABBREVIATIONS.has(raw.toLowerCase());
+}
+
+export default { lookup, wordClass, isClinical, isEnglish, isClinicalAbbreviation };
