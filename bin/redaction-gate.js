@@ -49,7 +49,7 @@ export function parseArgs(argv) {
       const v = inline !== undefined ? inline : argv[++i];
       if (v === undefined || v === "" || (inline === undefined && v.startsWith("--"))) return { error: `${a} needs a value` };
       opts[a.slice(2)] = v;
-    } else if (a.startsWith("--")) return { error: `unknown option ${a}` };
+    } else if (a.startsWith("--")) return { error: "unknown option" };
     else if (opts.file === null) opts.file = a;
     else return { error: "only one input file" };
   }
