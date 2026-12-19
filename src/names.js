@@ -28,7 +28,7 @@
 // from public vocabularies (data/lexicon/manifest.json). The closed-class lists
 // (titles, relation words, facility types) live in ./grammar.js.
 
-import { wordClass, lookup } from "./lexicon.js";
+import { wordClass, lookup, isClinicalAbbreviation } from "./lexicon.js";
 import { foldKey, accentPattern, accentKey } from "./text-fold.js";
 import { PATTERN_TOKEN_TYPES } from "./patterns.js";
 import { DEFAULT_TOPIC_CATEGORIES } from "./topics.js";
@@ -349,24 +349,49 @@ function clinicalContextBefore(toks, i) {
 // "lower" (a lowercase cue: lowercase name words accepted when they are on a name list),
 // "titleLower" (a lowercase title: "dr smith", where a surname-list word is enough),
 // "label" (after a person field label such as "Patient:": like "cue", but the
-// label outranks eponym constructions, so "Patient: Smith disease" is a name).
+// label outranks eponym constructions, so "Patient: Smith disease" is a name),
+// "labelLower" (a lowercase field value: like "lower", but a following ordinary
+// word means the value is a phrase, not a person).
+const FIELD_FILLERS = new Set(["see", "refer", "per"]);
+function plainFieldPhrase(toks, i, safe) {
+  // The lexicon lists "see" as a first name, just like "grace" and "joy", so
+  // only these form-filler words may open a phrase when they are also first
+  // names. "see attached" stays. "grace period" and "joy ride" lose the name.
+  if (/first/.test(nameLists(toks[i].text)) && !FIELD_FILLERS.has(String(toks[i].text).toLowerCase())) return false;
+  const nxt = nextWordAfterSpace(toks, i);
+  if (nxt < 0) return false;
+  const n = info(toks[nxt], safe);
+  if (n.shape !== "lower" || n.letters < 2) return false;
+  // "and" and "the" are function words that also sit on a surname list.
+  if (n.isFunction || n.isRole) return true;
+  if (/first|surname/.test(nameLists(toks[nxt].text))) return false;
+  return n.cls === "english";
+}
+
 function acceptable(toks, i, mode, first, safe) {
   const tok = toks[i];
   if (!tok || tok.t !== "word") return false;
   const inf = info(tok, safe);
+  // All-capitals clinical forms are not people, in a field or in a sentence.
+  if (isClinicalAbbreviation(tok.text)) return false;
   if (inf.isFunction || inf.isRole) return false;
   // A title is person evidence that outranks the operator's safe list:
   // "Dr. Bell" is a person even when "Bell" is listed as safe.
   if (inf.cls === "safe" && !((mode === "title" || mode === "titleLower") && first)) return false;
   const named = inf.cls === "nameStrong" || inf.cls === "nameWeak" || inf.cls === "eponymous";
   if (inf.shape === "lower") {
-    if ((mode !== "lower" && mode !== "titleLower") || inf.letters < 2) return false;
+    if ((mode !== "lower" && mode !== "titleLower" && mode !== "labelLower") || inf.letters < 2) return false;
     // A lowercase word right before a colon is a field label ("re:", "cc:").
     if (!first && toks[i + 1]?.text === ":") return false;
     // A lowercase name needs a name list behind it: a first name after a
     // relation word ("wife maria"), any name-list word after a title ("dr smith").
     if (inf.cls === "nameStrong" || inf.cls === "eponymous") return true;
     if (inf.cls !== "nameWeak" || AUXILIARIES.has(inf.lower)) return false;
+    // "n/a" is not a name because the slash leaves one-letter tokens. A field
+    // value of ordinary English ("see attached") is the same kind of non-name:
+    // the lexicon calls the next word english or clinical, and it is on no
+    // name list, so the first word is not a person.
+    if (mode === "labelLower" && first && plainFieldPhrase(toks, i, safe)) return false;
     return mode === "titleLower" || /first/.test(nameLists(tok.text));
   }
   if (!isCapShape(inf)) return false;
@@ -438,7 +463,7 @@ function parseName(toks, k, mode, safe, { allowComma = false } = {}) {
     words++;
     end = i;
     if (inf.possessive) break;
-    const after = nextWordAfterSpace(toks, i, { allowNewline: words === 1 && mode !== "lower" && mode !== "titleLower" });
+    const after = nextWordAfterSpace(toks, i, { allowNewline: words === 1 && mode !== "lower" && mode !== "titleLower" && mode !== "labelLower" });
     if (after < 0) break;
     const ai = info(toks[after], safe);
     const continues = acceptable(toks, after, mode, false, safe) || isInitialAt(toks, after) || (ai.shape === "lower" && PARTICLES.has(ai.lower));
@@ -521,7 +546,7 @@ function classify(text, safe, nameTokens = new Set(["[name]"]), tokenNames = BAS
     if (toks[j]?.text === ".") j++;
     if (toks[j]?.t !== "sp") continue;
     if (tryName(j + 1, isLower ? "titleLower" : "title", {}, "title")) decided[i] = "keep";
-    else if (toks[j + 1]?.t === "word" && !decided[j + 1] && isCapShape(info(toks[j + 1], safe))) {
+    else if (toks[j + 1]?.t === "word" && !decided[j + 1] && isCapShape(info(toks[j + 1], safe)) && !isClinicalAbbreviation(toks[j + 1].text)) {
       // A title says a person follows. A capitalized word after it that the
       // lists call clinical or a function word ("Dr. Synthroid", "Dr. The")
       // cannot be cleared by a list, so it goes to review.
@@ -543,7 +568,7 @@ function classify(text, safe, nameTokens = new Set(["[name]"]), tokenNames = BAS
       const k = nextSig(toks, colon, { newline: true });
       if (k >= 0 && toks[k].t === "word") {
         const run = initialsRun(toks, k);
-        const kMode = toks[k].text === toks[k].text.toLowerCase() ? "lower" : NON_PERSON_LABELS.has(label) ? "cue" : "label";
+        const kMode = toks[k].text === toks[k].text.toLowerCase() ? "labelLower" : NON_PERSON_LABELS.has(label) ? "cue" : "label";
         if (run > 0) { if (free(k, run)) mark(k, run, "name", "label"); }
         else tryName(k, kMode, { allowComma: true }, "label");
       }
@@ -621,6 +646,8 @@ function classify(text, safe, nameTokens = new Set(["[name]"]), tokenNames = BAS
       if (toks[m]?.text === "." && /^(St|Ste)$/.test(toks[m - 1]?.text || "")) m -= 1;
       const t = toks[m];
       if (!t || t.t !== "word" || decided[m]) break;
+      // A clinical abbreviation does not name a facility ("CAD Hospital").
+      if (isClinicalAbbreviation(t.text)) break;
       const mi = info(t, safe);
       if (!isCapShape(mi) || mi.isFunction || REFERENCE_MODIFIERS.has(mi.lower)) break;
       if (mi.cls === "english" && /(?:ed|ing)$/.test(mi.lower)) break;
@@ -669,6 +696,7 @@ function classify(text, safe, nameTokens = new Set(["[name]"]), tokenNames = BAS
     const k = j + 3;
     const t = toks[k];
     if (!t || t.t !== "word" || decided[k]) continue;
+    if (isClinicalAbbreviation(t.text)) continue;
     const inf = info(t, safe);
     if (!isCapShape(inf) || inf.isFunction || inf.cls === "safe" || inf.cls === "clinical" || inf.cls === "english") continue;
     // A short capitals word on no name list ("MRN", "DOB") or a word before a
@@ -708,12 +736,13 @@ function classify(text, safe, nameTokens = new Set(["[name]"]), tokenNames = BAS
         // Both words on name lists. Ordinary-word names ("BROWN, GRACE") count
         // in capitals or at a line start, where a list of names is the norm.
         const firstOk = /first/.test(nameLists(toks[j].text)) && (b.cls === "nameStrong" || a.cls === "nameStrong" || a.shape === "upper" || boundaryBefore(toks, i) === "start");
-        if (lastOk && firstOk && a.shape === b.shape && isCapShape(b)) {
+        if (lastOk && firstOk && a.shape === b.shape && isCapShape(b) && !isClinicalAbbreviation(toks[i].text) && !isClinicalAbbreviation(toks[j].text)) {
           mark(i, j, "name", "last-first");
           continue;
         }
       }
     }
+    if (isClinicalAbbreviation(toks[i].text)) continue;
     const onFirstList = /first/.test(nameLists(toks[i].text));
     const calendarName = CALENDAR_WORDS.has(a.lower) && onFirstList; // "June Park"
     // Any word on the first-name list can open a pair, including one that is
@@ -725,6 +754,10 @@ function classify(text, safe, nameTokens = new Set(["[name]"]), tokenNames = BAS
     let j = nextWordAfterSpace(toks, i);
     if (j > 0 && isInitialAt(toks, j) && toks[j + 1]?.text === ".") j = nextWordAfterSpace(toks, j + 1);
     if (j < 0 || decided[j]) continue;
+    // The surname slot is a clinical abbreviation ("Dana CAD", "JOHN CAD").
+    // Leave it, and leave the first name to the single-word rules, so the
+    // abbreviation is not folded into the name span.
+    if (isClinicalAbbreviation(toks[j].text)) continue;
     const b = info(toks[j], safe);
     const surnameLike =
       isCapShape(b) && b.shape === a.shape && !b.isFunction && b.cls !== "clinical" && b.cls !== "safe" &&
@@ -738,7 +771,7 @@ function classify(text, safe, nameTokens = new Set(["[name]"]), tokenNames = BAS
     const k = nextWordAfterSpace(toks, j);
     if (k > 0 && !decided[k]) {
       const c = info(toks[k], safe);
-      if (isCapShape(c) && c.shape === a.shape && c.cls !== "clinical" && c.cls !== "english" && c.cls !== "safe" && (/surname/.test(nameLists(toks[k].text)) || c.cls === "unknown") && !eponymHeadAfter(toks, k, safe)) end = k;
+      if (isCapShape(c) && c.shape === a.shape && c.cls !== "clinical" && c.cls !== "english" && c.cls !== "safe" && (/surname/.test(nameLists(toks[k].text)) || c.cls === "unknown") && !isClinicalAbbreviation(toks[k].text) && !eponymHeadAfter(toks, k, safe)) end = k;
     }
     if (free(i, end)) mark(i, end, "name", "pair");
   }
@@ -789,6 +822,9 @@ function classify(text, safe, nameTokens = new Set(["[name]"]), tokenNames = BAS
   for (let i = 0; i < toks.length; i++) {
     const tok = toks[i];
     if (tok.t !== "word" || decided[i]) continue;
+    // The pair and label paths already refuse these. A lone all-capitals
+    // token before a person verb ("CAD called") must stay a word too.
+    if (isClinicalAbbreviation(tok.text)) continue;
     const inf = info(tok, safe);
     if (inf.cls === "safe" || inf.isFunction || inf.isRole) continue;
     // Facility types and service words are common nouns ("Pulmonology", "Clinic").
