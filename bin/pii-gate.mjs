@@ -29,7 +29,7 @@ function parseCliArgs(argv) {
   }
   const subcommand = argv[0];
   if (subcommand !== "scan" && subcommand !== "redact-fhir" && subcommand !== "redact-json") {
-    return { error: `unknown subcommand ${subcommand}` };
+    return { error: "unknown subcommand" };
   }
   const opts = {
     subcommand,
@@ -79,7 +79,7 @@ function parseCliArgs(argv) {
       else if (arg === "--base-dir") opts.baseDir = val;
       else if (arg === "--out") opts.outFile = val;
     } else if (arg.startsWith("--")) {
-      return { error: `unknown option ${arg}` };
+      return { error: "unknown option" };
     } else {
       opts.targets.push(arg);
     }
@@ -88,7 +88,7 @@ function parseCliArgs(argv) {
   if (opts.subcommand === "scan") {
     if (opts.targets.length === 0) return { error: "scan requires at least one file or directory path" };
     if (!["sarif", "json", "text"].includes(opts.format)) {
-      return { error: `unsupported --format ${opts.format} (expected sarif, json, or text)` };
+      return { error: "unsupported --format (expected sarif, json, or text)" };
     }
   } else if (opts.targets.length > 1) {
     return { error: `${opts.subcommand} accepts at most one input file` };
