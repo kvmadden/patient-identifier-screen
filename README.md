@@ -1,4 +1,4 @@
-# Patient Identifier Screen
+# PHI Redaction Gate
 
 A clinical text redaction gate: a library and command-line tool for developers who need to screen clinical-style text for identifiers before sending it to a model or data store.
 

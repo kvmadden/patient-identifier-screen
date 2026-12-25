@@ -25,5 +25,5 @@ const server = http.createServer(async (req, res) => {
 })
 // Never expose the inspector on a network interface by default.
 server.listen(port, '127.0.0.1', () => {
-  console.log(`Patient Identifier Screen: http://127.0.0.1:${server.address().port}`)
+  console.log(`PHI Redaction Gate: http://127.0.0.1:${server.address().port}`)
 })
