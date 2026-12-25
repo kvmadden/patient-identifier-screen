@@ -14,6 +14,17 @@ node bin/scan-history.mjs --help
 
 Pass one or more local repository paths, each the top folder of a repository (or a bare repository). Use `--json` for machine reading. Unknown options, an empty path, and `--help` combined with anything else are refused, never ignored. Only `--help` on its own prints usage and exits 0.
 
+### Read-only invocation for a catalog such as Toolbench
+
+```sh
+node /abs/path/to/pii-redaction-gate/bin/scan-history.mjs --json /abs/path/to/target-repo
+```
+
+- Use absolute paths. The working folder doesn't matter and the scanner needs no install step, network or credentials (Node 22 or later and `git` on `PATH`).
+- Read the verdict from the exit code and the one JSON object on stdout: `0` clean, `1` hits, anything else a failed check. Never treat a missing or unparsable result as clean.
+- The output names the repository path, file paths, short commit hashes, dates and hit types. It never contains a matched value. File paths are printed as they are, so check Limits before keeping the output where others can read it.
+- Running it leaves the target's checkout as it was: same `HEAD`, branch, refs, index and working tree. `test/history-checkout.test.js` proves this on a synthetic repository where a fake identifier is committed and deleted in the next commit, with a clean-history negative control.
+
 ## Read-only
 
 The scanner runs `git rev-parse` and `git log` against the target and nothing else. It does not fetch (`GIT_NO_LAZY_FETCH=1`, so a partial clone is never filled in), check out, write refs, write the index or take optional locks (`GIT_OPTIONAL_LOCKS=0`). It drops the repository variables git exports to hooks (`GIT_DIR`, `GIT_INDEX_FILE` and the rest of `git rev-parse --local-env-vars`), so running it from a hook can't point it, or its self-test, at the caller's repository. The tests compare every file under the target's `.git` folder before and after a scan. The self-test builds its own throwaway repository in the system temp folder and deletes it afterwards.
