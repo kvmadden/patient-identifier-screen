@@ -6,6 +6,7 @@ Added:
 
 - `scan-history`, a git history scanner. It reads every line ever added on every ref, merge and stash, and every commit message, runs the gate, and reports identifier types, counts, files and the first commit. It never prints a matched value. A self-test plants synthetic values in a deleted file before each run, so an empty result cannot be a blind one. Exits 1 on any hit, 2 when the self-test fails or no repository is given.
 - `scan-history` invocation contract (`docs/scan-history.md`, `HISTORY_CONTRACT` in `src/history.js`). `--json` prints one object with `tool`, `schemaVersion`, `status` and `exitCode` on every exit path, errors included. Adds `--help`.
+- `scan-history` read-only invocation for catalogs such as Toolbench (`docs/scan-history.md`), with a checkout test: a fake identifier committed then deleted in the next commit is flagged at the earlier commit, never printed, and the target's HEAD, branch, refs, index and working tree are unchanged. A clean-history negative control exits 0.
 
 Fixed:
 
